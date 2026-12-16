@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Money Drop Practice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: studio game-show rehearsal tool, tense but legible, operable by a producer
+   IDEA: the Drop console itself — screens over trapdoors, cash bricks, a big LED clock
+   PICTURE: the trapdoor row with stacked bundles that fall when a door opens
+   COLOUR and TYPE: deep studio blue field, cash green bundles, hot red for drops; Oswald numerals + Inter
+   LAYOUT: status strip (money, question pips, clock) → question screen → trapdoors → controls */
+:root{color-scheme:light dark;--bg:light-dark(#e9eef6,#07101c);--panel:light-dark(#fff,#0f1d30);--ink:light-dark(#0b1626,#eaf2ff);--mute:light-dark(#516079,#8ea3c2);--line:light-dark(#c9d4e4,#1f3350);--led:light-dark(#0b1626,#081423);--ledink:#9fe0ff;--cash:#33a46a;--cash2:#22794c;--red:#e5383b;--hi:#4cc3ff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 16px;font-weight:600;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.go{background:var(--cash);border-color:var(--cash2);color:#fff}
+button.stop{background:var(--red);border-color:#a91f22;color:#fff}
+.wrap{max-width:1240px;margin:0 auto;padding:16px max(4vw,14px) 40px}
+h1{font:700 clamp(26px,4vw,40px)/1.05 Oswald,sans-serif;margin:0;text-wrap:balance}
+.strip{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;background:var(--led);color:#eaf2ff;border-radius:16px;padding:14px 18px;margin:14px 0}
+.money{font:700 clamp(24px,4vw,40px)/1 Oswald,sans-serif;color:#7ee2a6;white-space:nowrap}
+.small{font-size:13px;color:var(--mute)}.strip .small{color:#8ea3c2}
+.pips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.pip{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:600 13px Oswald;border:1px solid #2c4568;color:#8ea3c2}
+.pip.on{background:var(--hi);color:#04101d;border-color:var(--hi)}.pip.ok{background:var(--cash);color:#fff;border-color:var(--cash)}.pip.ko{background:var(--red);color:#fff;border-color:var(--red)}
+.clock{justify-self:end;font:700 clamp(34px,6vw,60px)/1 Oswald,sans-serif;color:var(--ledink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock.hot{color:#ff6b6b}.clock.pre{color:#c3cede}
+.screen{background:var(--led);color:#eaf2ff;border-radius:16px;padding:20px 22px;text-align:center;min-height:110px;display:grid;place-items:center}
+.screen .cat{font-size:13px;color:var(--hi);font-weight:700}
+.screen .q{font:600 clamp(19px,2.6vw,27px)/1.25 Inter,sans-serif;text-wrap:balance;max-width:900px}
+.doors{display:grid;gap:12px;margin:14px 0}
+.door{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:10px;position:relative;transition:opacity .4s}
+.door.dead{opacity:.25}
+.ans{background:var(--led);color:#eaf2ff;border-radius:10px;padding:10px;min-height:64px;display:grid;place-items:center;text-align:center;font-weight:700;text-wrap:balance}
+.door.correct .ans{background:var(--cash);color:#fff}.door.wrong .ans{background:var(--red);color:#fff}
+.door.host .ans{box-shadow:inset 0 0 0 3px #7ee2a6}
+.pit{min-height:118px;border-radius:10px;background:light-dark(#dfe6f1,#0a1626);border:2px dashed var(--line);display:flex;flex-wrap:wrap-reverse;align-content:flex-start;gap:3px;padding:6px;overflow:hidden;position:relative}
+.b{width:22px;height:11px;border-radius:2px;background:linear-gradient(180deg,var(--cash),var(--cash2));box-shadow:0 1px 0 rgba(0,0,0,.35)}
+.door.wrong .pit{border-color:var(--red);border-style:solid}
+.door.wrong .b{animation:drop .9s ease-in forwards}
+@keyframes drop{to{transform:translateY(160px) rotate(25deg);opacity:0}}
+.amt{font:700 22px/1 Oswald;text-align:center;white-space:nowrap}
+.btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.btns button{padding:0 4px}
+.bankrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px}
+.bankrow .pit{flex:1 1 260px;height:auto;min-height:52px}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.msg{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.msg:empty{display:none}
+.cats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.cats button{min-height:110px;font:700 clamp(18px,2.4vw,26px)/1.1 Oswald;background:var(--led);color:#eaf2ff;border-color:#2c4568}
+.cats button:hover{border-color:var(--hi)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+input,select,textarea{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 10px;font-size:16px}
+textarea{width:100%;min-height:160px;font-size:14px;font-family:ui-monospace,Menlo,monospace}
+.clocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.qc{border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;gap:6px}.qc b{font:700 16px Oswald}.qc label{font-size:12px;color:var(--mute);font-weight:600}.qc .chk{margin:0;font-size:13px;color:var(--ink)}
+.del{min-height:36px;padding:0 10px;font-size:13px}.del.sure{background:var(--red);color:#fff;border-color:var(--red)}
+.quitrow{margin-top:26px}.quit{min-height:28px;font-size:11px;font-weight:600;padding:0 10px;background:transparent;color:var(--mute);border-color:var(--line)}.quit.sure{background:var(--red);color:#fff;border-color:var(--red)}
+.qimg{margin-top:14px;display:flex;justify-content:center}.qimg svg{width:min(360px,80vw);height:auto;max-height:240px;border-radius:6px}
+.topbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.who button{min-height:36px;font-size:13px;padding:0 12px}
+.gate{max-width:460px;margin:24px auto}.gate h2{font:700 26px/1.1 Oswald,sans-serif;margin:0 0 6px}
+.gate form{display:grid;gap:12px;margin-top:14px}.gate input{width:100%}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.tabs button.on{background:var(--led);color:#eaf2ff}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}
+.pill.pendiente{background:#f6d365;color:#4a3500}.pill.aprobado{background:var(--cash);color:#fff}.pill.rechazado{background:var(--red);color:#fff}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:#2c4568;color:#eaf2ff;margin-left:6px}.tag.cap{background:#b8860b;color:#fff}
+.chk{display:flex;gap:8px;align-items:center}.chk input{min-height:auto;width:20px;height:20px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}td.n{text-align:right;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--red);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+.hide{display:none!important}
+#doors.many .b,#bankPit.many .b{width:13px;height:7px}#doors.lots .b,#bankPit.lots .b{width:9px;height:5px;gap:2px}
+@media(max-width:600px){.strip{grid-template-columns:1fr 1fr}.pips{grid-column:1/-1;order:3}.pit{min-height:90px}.b{width:16px;height:9px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em}}
+@media(prefers-reduced-motion:reduce){.door.wrong .b{animation:none;opacity:0}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar"><h1>The Money Drop Practice</h1>
+    <div class="who hide" id="whoBar"><span id="meName"></span><button id="bAdmin" class="hide">Administrar</button><button id="bLogout">Cerrar sesión</button></div></div>
+  <div class="strip">
+    <div><div class="small" id="who">En juego</div><div class="money" id="money">—</div></div>
+    <div class="pips" id="pips"></div>
+    <div style="justify-self:end;text-align:right"><div class="small" id="clkLbl">&nbsp;</div><div class="clock pre" id="clock">--</div></div>
+  </div>
+
+  <section id="vAuth" class="card gate hide">
+    <h2 id="authTitle">Entrar</h2>
+    <p class="small" id="authSub">Usa tu correo y contraseña. Si es tu primera vez, crea tu cuenta y espera a que te aprueben.</p>
+    <div class="tabs"><button id="tLogin" class="on" type="button">Ya tengo cuenta</button><button id="tSignup" type="button">Crear cuenta</button></div>
+    <form id="authForm" autocomplete="on">
+      <label id="lName" class="hide">Tu nombre<input id="aName" maxlength="60" autocomplete="name"></label>
+      <label>Correo<input id="aEmail" type="email" required autocomplete="email"></label>
+      <label>Contraseña<input id="aPass" type="password" required minlength="6" autocomplete="current-password"></label>
+      <button class="go" id="aSubmit">Entrar</button>
+    </form>
+    <p class="small"><button type="button" id="aForgot" style="min-height:32px;font-size:13px">Olvidé mi contraseña</button></p>
+    <div class="msg" id="authMsg"></div>
+  </section>
+  <section id="vPending" class="card gate hide">
+    <h2>Solicitud enviada</h2>
+    <p id="pendText">Tu cuenta está registrada. En cuanto la aprueben podrás jugar.</p>
+    <div class="ctl"><button class="go" id="bRecheck">Revisar de nuevo</button></div>
+  </section>
+  <section id="vAdmin" class="card hide">
+    <div class="topbar"><h2 style="font:700 26px/1.1 Oswald,sans-serif;margin:0">Administración</h2><button id="bAdminBack">Volver al juego</button></div>
+    <div class="tabs"><button id="tabReq" class="on">Solicitudes <span id="reqN"></span></button><button id="tabUsers">Usuarios</button><button id="tabLog">Bitácora de uso</button></div>
+    <div id="admBody"></div>
+  </section>
+  <section id="vSetup" class="card hide">
+    <div class="grid" style="margin-bottom:12px">
+      <label>Jugador 1<input id="cP1" maxlength="40" placeholder="Nombre" autocomplete="off"></label>
+      <label>Jugador 2 (opcional)<input id="cP2" maxlength="40" placeholder="Nombre" autocomplete="off"></label>
+    </div>
+    <div class="grid">
+      <label>Fajos<select id="cBundles"><option>10</option><option>20</option><option>25</option><option>30</option><option>40</option><option selected>50</option><option>60</option><option>80</option><option>100</option><option value="otro">Otra cantidad…</option></select></label>
+      <label id="cBOtherL" class="hide">¿Cuántos fajos?<input id="cBOther" type="number" min="1" max="200" value="40"></label>
+      <label>Valor por fajo<input id="cVal" type="number" min="1" value="2000"></label>
+      <label>Moneda<select id="cCur"><option>MXN</option><option selected>USD</option></select></label>
+      <label>Preguntas<select id="cNq"><option value="7" selected>7 (4-4-4-3-3-3-2)</option><option value="8">8 (4-4-4-4-3-3-3-2)</option></select></label>
+      <label>Tiempo de distribución<select id="cPreset"><option value="std" selected>60" en todas (Banijay)</option><option value="esc">Escalonado 60 / 75 / 90</option><option value="custom">Personalizado</option></select></label>
+      <label>Dificultad<select id="cDiff"><option value="prog">Progresiva: sube poco a poco y cierra con capciosas</option><option value="easy">Todas fáciles</option><option value="hard">Todas difíciles y capciosas</option><option value="custom">Personalizada</option></select></label>
+      <label>Tiempo para elegir categoría<select id="cCat"><option value="15">15 segundos</option><option value="30">30 segundos</option></select></label>
+      <label>Tiempo para ponerse de acuerdo<select id="cAgree"><option value="0" selected>Desactivado: el reloj corre al mostrar la pregunta</option><option value="15">Activado: 15 segundos</option><option value="30">Activado: 30 segundos</option><option value="45">Activado: 45 segundos</option><option value="60">Activado: 60 segundos</option></select></label>
+    </div>
+    <p class="small" style="margin:14px 0 6px">Por pregunta: segundos de distribución (arrancan con el primer fajo; 0 = sin límite, cuenta hacia arriba hasta «Parar reloj»), dificultad y si es capciosa</p>
+    <div class="clocks" id="clocks"></div>
+    <p class="chk"><input type="checkbox" id="cImg" checked><label for="cImg" style="display:inline">Incluir preguntas con imagen (banderas y retos visuales)</label></p>
+    <p class="chk"><input type="checkbox" id="cHost"><label for="cHost" style="display:inline">Modo conductor: marcar la respuesta correcta (para ensayar al conductor)</label></p>
+    <p class="chk"><input type="checkbox" id="cEns" checked><label for="cEns" style="display:inline">Usar el banco de ensayo (<span id="ensN">…</span> preguntas)</label></p>
+    <details>
+      <summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Mis preguntas (opcional)</summary>
+      <p class="small">Se suman al banco de ensayo, o se usan solas si lo desactivas. Una pregunta por línea: <b>Categoría | Pregunta | Respuesta correcta | Incorrecta 1 | Incorrecta 2 | Incorrecta 3</b>. Usa 4, 3 o 2 respuestas según la ronda. Para marcar nivel y capciosa, empieza la línea con <b>Nivel (1 fácil, 2 media, 3 difícil) | Capciosa (Sí/No) |</b>; sin esas dos columnas cuenta como media y no capciosa. Para 8 preguntas necesitas al menos 8 de 4 respuestas, 6 de 3 y 2 de 2 (dos categorías por pregunta).</p>
+      <textarea id="bankTxt" spellcheck="false" placeholder="2 | Sí | Música | ¿Pregunta? | Correcta | Incorrecta 1 | Incorrecta 2 | Incorrecta 3"></textarea>
+      <div class="ctl"><button id="bClear">Borrar mis preguntas</button><button id="bUsed">Reiniciar preguntas jugadas</button></div>
+    </details>
+    <div class="ctl"><button class="go" id="bStart">Iniciar juego</button><span class="small" id="bankInfo"></span></div>
+    <p class="small">Banco de ensayo: preguntas de cultura general y cultura pop creadas solo para practicar la mecánica; ninguna es del show. Cada juego las sortea al azar y evita las que ya jugaste.</p>
+  </section>
+
+  <section id="vGame" class="hide">
+    <div id="catPick" class="hide">
+      <div class="screen"><div><div class="cat" id="catLbl">Pregunta 1 · elijan categoría</div><div class="q">¿Qué categoría quieren?</div></div></div>
+      <div class="cats" id="cats"></div>
+    </div>
+    <div id="play" class="hide">
+      <div class="screen"><div><div class="cat" id="qCat"></div><div class="q" id="qTxt"></div><div class="qimg hide" id="qImg"></div></div></div>
+      <div class="doors" id="doors"></div>
+      <div class="bankrow"><div><div class="small">Sin colocar</div><div class="amt" id="bankAmt"></div></div><div class="pit" id="bankPit"></div></div>
+    </div>
+    <div class="ctl">
+      <button class="go" id="bReveal">Mostrar pregunta</button>
+      <button class="stop" id="bStop">Parar reloj</button>
+      <button class="go" id="bOpen">Abrir trampilla</button>
+      <button class="go" id="bNext">Siguiente pregunta</button>
+    </div>
+    <div class="quitrow"><button id="bQuit" class="quit">Terminar juego</button></div>
+    <div class="msg" id="msg"></div>
+    <div class="card hide" id="hostNext"><b>Modo conductor · <span id="hnLbl"></span></b>
+      <div class="ctl"><label>Dificultad<select id="hnLv"><option value="1">Fácil</option><option value="2">Media</option><option value="3">Difícil</option></select></label><label class="chk" style="align-self:end;min-height:44px"><input type="checkbox" id="hnCap">Capciosa</label></div>
+      <p class="small" id="hnNote">Al cambiarla se sortea otra pregunta del banco con ese nivel.</p></div>
+  </section>
+
+  <section id="vEnd" class="card hide">
+    <h1 id="endTitle"></h1>
+    <p id="endSub"></p>
+    <table class="stack"><thead><tr><th>#</th><th>Nivel</th><th>Categoría</th><th>Pregunta</th><th>Reparto</th><th>Tiempo</th><th>Conservado</th></tr></thead><tbody id="log"></tbody></table>
+    <div class="ctl"><button class="go" id="bAgain">Jugar otra vez</button><button id="bSetup">Regresar a inicio</button></div>
+  </section>
+  <section class="card hide" id="board">
+    <h2 style="font:700 26px/1.1 Oswald,sans-serif;margin:0 0 4px">Marcador</h2>
+    <p class="small" id="boardNote">Cargando…</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Jugadores</th><th>Ganado</th><th>Preguntas</th><th>Dificultad</th><th>Fecha</th><th></th></tr></thead><tbody id="boardRows"></tbody></table></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const SAMPLE=`1 | No | Geografía | ¿Cuál de estos estados de México NO tiene costa? | Aguascalientes | Sonora | Tabasco | Campeche
+2 | Sí | Geografía | ¿Cuál es la capital de Australia? | Canberra | Sídney | Melbourne | Perth
+1 | No | Música | ¿De qué país era Frédéric Chopin? | Polonia | Francia | Austria | Alemania
+1 | No | Geografía | ¿Cuál es la capital de Sinaloa? | Culiacán | Mazatlán | Los Mochis | Hermosillo
+1 | No | Cuerpo humano | ¿Cuántos huesos tiene el cuerpo humano adulto? | 206 | 212 | 198 | 186
+2 | Sí | Historia | ¿Quién fue el primer presidente de México? | Guadalupe Victoria | Agustín de Iturbide | Benito Juárez | Vicente Guerrero
+1 | No | Marcas y tecnología | ¿En qué año salió a la venta el primer iPhone? | 2007 | 2005 | 2008 | 2010
+1 | No | México cotidiano | ¿En qué año se inauguró el Metro de la Ciudad de México? | 1969 | 1968 | 1975 | 1985
+1 | No | Cine | ¿Qué película ganó el Óscar a Mejor Película en la ceremonia de 2015? | Birdman | Gravity | El renacido | Roma
+1 | No | Deportes | ¿En qué año se jugó el primer Mundial de futbol en México? | 1970 | 1986 | 1968 | 1962
+1 | No | Arte y letras | ¿Quién pintó el mural «Sueño de una tarde dominical en la Alameda Central»? | Diego Rivera | José Clemente Orozco | David Alfaro Siqueiros | Rufino Tamayo
+2 | Sí | Arte y letras | ¿Cuántas letras tiene el abecedario español según la RAE desde 2010? | 27 | 29 | 28 | 26
+3 | Sí | Geografía | ¿Qué país tiene más husos horarios, contando sus territorios? | Francia | Rusia | Estados Unidos | China
+3 | Sí | Historia | ¿Cuánto duró la Guerra de los Cien Años? | 116 años | 100 años | 99 años | 120 años
+3 | Sí | Cuerpo humano | ¿Cuál es el órgano más grande del cuerpo humano? | La piel | El hígado | Los pulmones | El intestino delgado
+3 | Sí | Geografía | ¿Cuál es el desierto más grande del mundo? | Antártico | Sahara | Gobi | Kalahari
+2 | No | Naturaleza | ¿Cuántos corazones tiene un pulpo? | 3 | 1 | 2 | 8
+3 | Sí | Historia | ¿De qué color era la Estatua de la Libertad cuando se inauguró? | Color cobre | Verde | Gris | Dorado
+3 | Sí | Ciencia | ¿Cuál es el planeta más caliente del sistema solar? | Venus | Mercurio | Marte | Júpiter
+3 | Sí | Geografía | ¿Cuál es la capital de Turquía? | Ankara | Estambul | Esmirna | Antalya
+1 | No | Geografía | ¿Qué país tiene más habitantes según la ONU? | India | China | Estados Unidos
+1 | No | Historia | ¿En qué año se inauguró el Palacio de Bellas Artes? | 1934 | 1910 | 1955
+1 | No | Ciencia | ¿A cuántos grados Fahrenheit hierve el agua al nivel del mar? | 212 | 200 | 100
+1 | No | Deportes | ¿Qué selección ha ganado más Copas del Mundo de futbol varonil? | Brasil | Alemania | Italia
+1 | No | Cuerpo humano | ¿Cuántos dientes tiene un adulto con la dentadura completa? | 32 | 28 | 36
+1 | No | Historia | ¿En qué año cayó el Muro de Berlín? | 1989 | 1991 | 1987
+1 | No | Ciencia | ¿Qué metal es líquido a temperatura ambiente? | Mercurio | Plomo | Estaño
+2 | No | Historia | ¿Entre quiénes fue la guerra más corta registrada, de unos 38 minutos? | Reino Unido y Zanzíbar | Israel y Egipto | El Salvador y Honduras
+3 | Sí | Naturaleza | ¿De qué color es la piel del oso polar, debajo del pelo? | Negra | Blanca | Rosa
+3 | Sí | Historia | ¿Qué país tiene más pirámides? | Sudán | Egipto | Perú
+3 | Sí | Ciencia | ¿Qué pesa más? | Pesan lo mismo | Un kilo de hierro | Un kilo de plumas
+3 | Sí | Historia | ¿En qué mes del calendario actual ocurrió la Revolución de Octubre en Rusia? | Noviembre | Octubre | Septiembre
+2 | No | Deportes | ¿Qué país ganó el primer Mundial de futbol, en 1930? | Uruguay | Argentina | Brasil
+2 | No | Música | ¿Cuántas teclas tiene un piano estándar? | 88 | 76 | 92
+2 | No | Ciencia | ¿Cuál es el elemento más abundante en el universo? | Hidrógeno | Helio | Oxígeno
+3 | Sí | Geografía | ¿Cuál es la capital de Canadá? | Ottawa | Toronto | Montreal
+3 | Sí | Lógica y números | Un bat y una pelota cuestan $110 en total. El bat cuesta $100 más que la pelota. ¿Cuánto cuesta la pelota? | $5 | $10 | $15
+1 | No | Geografía | ¿Qué es más alto? | Pico de Orizaba | Popocatépetl
+1 | No | Cine | ¿Quién ganó primero el Óscar a Mejor Director? | Alfonso Cuarón | Guillermo del Toro
+2 | Sí | Ciencia | Botánicamente, ¿el jitomate es fruta o verdura? | Fruta | Verdura
+1 | No | Naturaleza | ¿Qué animal es más grande? | Ballena azul | Tiburón ballena
+3 | Sí | Geografía | ¿Qué ciudad está más al oeste? | Reno, Nevada | Los Ángeles, California
+3 | Sí | Geografía | ¿Qué país tiene la costa más larga del mundo? | Canadá | Rusia
+3 | Sí | Historia | Cleopatra vivió más cerca en el tiempo de… | La llegada del hombre a la Luna | La construcción de la Gran Pirámide de Guiza
+3 | Sí | Geografía | ¿Qué país tiene más islas? | Suecia | Filipinas
+3 | Sí | Naturaleza | ¿Qué hay más? | Árboles en la Tierra | Estrellas en la Vía Láctea
+3 | Sí | Ciencia | En Venus, ¿qué dura más? | Un día | Un año
+1 | No | Arte y letras | ¿Quién escribió «Cien años de soledad»? | Gabriel García Márquez | Mario Vargas Llosa | Julio Cortázar | Isabel Allende
+1 | No | Geografía | ¿Cuál es el estado más grande de México por superficie? | Chihuahua | Sonora | Coahuila | Durango
+1 | No | Historia | ¿En qué año comenzó la Revolución Mexicana? | 1910 | 1917 | 1900 | 1921
+1 | No | Ciencia | ¿Cuál es la velocidad aproximada de la luz? | 300,000 km/s | 30,000 km/s | 3,000 km/s | 3,000,000 km/s
+1 | No | Música | ¿Qué compositor ya estaba sordo cuando compuso su Novena Sinfonía? | Beethoven | Mozart | Bach | Vivaldi
+1 | No | Ciencia | ¿Cuál es el símbolo químico del sodio? | Na | So | Sd | S
+1 | No | Geografía | ¿Cuál es la montaña más alta del mundo sobre el nivel del mar? | Everest | K2 | Aconcagua | Kilimanjaro
+1 | No | Deportes | ¿Qué país fue sede de los Juegos Olímpicos de 1968? | México | Japón | Alemania | Estados Unidos
+1 | No | Historia | ¿Qué civilización construyó Machu Picchu? | Inca | Azteca | Maya | Olmeca
+1 | No | Cuerpo humano | ¿Cuántas cavidades tiene el corazón humano? | 4 | 2 | 3 | 6
+1 | No | Geografía | ¿Cuál es la moneda oficial del Reino Unido? | Libra esterlina | Euro | Dólar | Franco
+1 | No | Geografía | ¿Qué río atraviesa París? | Sena | Támesis | Danubio | Rin
+1 | No | Historia | En la mitología griega, ¿quién era el dios del mar? | Poseidón | Zeus | Hades | Apolo
+1 | No | Marcas y tecnología | ¿A quién se atribuye comúnmente la invención del teléfono? | Alexander Graham Bell | Thomas Edison | Nikola Tesla | Guglielmo Marconi
+3 | Sí | Geografía | ¿Cuál es la capital de Suiza? | Berna | Zúrich | Ginebra | Basilea
+3 | Sí | Geografía | ¿Cuál es la capital de Brasil? | Brasilia | Río de Janeiro | São Paulo | Salvador
+2 | No | Ciencia | ¿Cuántos cromosomas tiene normalmente una célula humana? | 46 | 23 | 48 | 44
+3 | Sí | Marcas y tecnología | ¿En qué país se originó el sombrero conocido como «Panamá»? | Ecuador | Panamá | Colombia | Perú
+3 | Sí | Naturaleza | ¿Qué animal tiene huellas dactilares casi idénticas a las humanas? | Koala | Chimpancé | Gorila | Orangután
+3 | Sí | Historia | ¿Cuál fue el primer país en dar el voto a las mujeres a nivel nacional? | Nueva Zelanda | Reino Unido | Estados Unidos | Francia
+1 | No | Geografía | ¿En qué país está la ciudad de Marrakech? | Marruecos | Egipto | Túnez
+1 | No | Historia | ¿En qué año terminó la Segunda Guerra Mundial? | 1945 | 1944 | 1946
+1 | No | Geografía | ¿Cuál es el lago más grande de México? | Chapala | Pátzcuaro | Catemaco
+1 | No | Música | ¿De qué país es originario el tango? | Argentina | España | Cuba
+1 | No | Deportes | ¿Cuántos puntos vale un tiro libre en basquetbol? | 1 | 2 | 3
+1 | No | Cine | ¿Quién dirigió «El laberinto del fauno»? | Guillermo del Toro | Alfonso Cuarón | Alejandro G. Iñárritu
+1 | No | Historia | ¿En qué estado está Dolores Hidalgo, «cuna de la Independencia»? | Guanajuato | Querétaro | Michoacán
+2 | Sí | Ciencia | ¿Cuál es el gas más abundante en la atmósfera terrestre? | Nitrógeno | Oxígeno | Dióxido de carbono
+1 | No | Geografía | ¿En qué año entró en vigor el TLCAN? | 1994 | 1992 | 2000
+2 | Sí | Geografía | ¿Cuántos estados tiene México, sin contar la Ciudad de México? | 31 | 32 | 30
+1 | No | Deportes | ¿Qué selección ganó el Mundial de 2022? | Argentina | Francia | Croacia
+1 | No | Cuerpo humano | ¿Qué tipo de sangre se considera donante universal? | O negativo | AB positivo | A negativo
+1 | No | Geografía | ¿Cuál es el país más pequeño del mundo? | Ciudad del Vaticano | Mónaco | San Marino
+1 | No | Historia | ¿Qué país regaló la Estatua de la Libertad a Estados Unidos? | Francia | Reino Unido | España
+1 | No | Historia | ¿Cuánto duró la Guerra de los Seis Días? | 6 días | 6 semanas | 6 meses
+3 | Sí | Geografía | ¿Cuál es la capital de Nueva Zelanda? | Wellington | Auckland | Christchurch
+3 | Sí | Naturaleza | ¿Cuántos ojos tiene una abeja? | 5 | 2 | 4
+3 | Sí | Historia | Según la versión más aceptada, ¿de dónde era Cristóbal Colón? | Génova | España | Portugal
+3 | Sí | Cuerpo humano | ¿De qué color es la sangre dentro de las venas? | Rojo oscuro | Azul | Morado
+3 | Sí | Geografía | ¿Qué país tiene más lagos? | Canadá | Finlandia | Rusia
+3 | Sí | Naturaleza | ¿Qué animal duerme más horas al día? | Koala | Perezoso | León
+3 | Sí | Lógica y números | Hay 3 manzanas y tú te llevas 2. ¿Cuántas manzanas tienes tú? | 2 | 1 | 3
+3 | Sí | Lógica y números | ¿Cuántos meses del año tienen 28 días? | 12 | 1 | 2
+3 | Sí | Lógica y números | Un granjero tiene 17 ovejas y se mueren todas menos 9. ¿Cuántas le quedan? | 9 | 8 | 0
+3 | Sí | Geografía | Según su Constitución, ¿cuál es la capital de Bolivia? | Sucre | La Paz | Santa Cruz
+3 | Sí | Naturaleza | ¿Qué es un caballito de mar? | Un pez | Un molusco | Un crustáceo
+3 | Sí | Naturaleza | ¿A qué familia de animales pertenece la orca? | Delfines | Ballenas barbadas | Tiburones
+2 | No | Cuerpo humano | ¿Cuál es el hueso más pequeño del cuerpo humano? | Estribo | Martillo | Yunque
+2 | No | Historia | ¿En qué año se promulgó la Constitución mexicana vigente? | 1917 | 1857 | 1824
+2 | No | Geografía | ¿Cuál es el punto más profundo de los océanos? | Fosa de las Marianas | Fosa de Puerto Rico | Fosa de Java
+2 | No | Arte y letras | ¿En qué museo se exhibe la «Mona Lisa»? | Louvre | Prado | Uffizi
+2 | No | Ciencia | ¿Cuántos elementos tiene hoy la tabla periódica? | 118 | 112 | 124
+2 | No | Ciencia | ¿Cuánto tarda la luz del Sol en llegar a la Tierra, aproximadamente? | 8 minutos | 8 segundos | 8 horas
+1 | No | Geografía | ¿Qué estado es más grande? | Sonora | Coahuila
+1 | No | Cine | ¿Qué película se estrenó primero? | Titanic | Matrix
+1 | No | Música | ¿Qué instrumento tiene más cuerdas? | Arpa | Violín
+2 | Sí | Naturaleza | ¿Qué animal causa más muertes humanas al año? | El mosquito | El tiburón
+2 | Sí | Naturaleza | ¿En qué polo viven los pingüinos en estado silvestre? | Polo Sur | Polo Norte
+3 | Sí | Ciencia | En el vacío, ¿qué cae más rápido, una pluma o un martillo? | Caen igual | El martillo
+3 | Sí | Geografía | ¿Qué ciudad está más al norte? | Londres | Nueva York
+3 | Sí | Geografía | ¿Qué país es más grande: Brasil o Estados Unidos sin contar Alaska ni Hawái? | Brasil | Estados Unidos sin Alaska ni Hawái
+3 | Sí | Naturaleza | ¿Quién tiene más vértebras en el cuello, una jirafa o un ratón? | Tienen las mismas | La jirafa
+3 | Sí | Historia | ¿Qué es más antiguo? | La Universidad de Oxford | La fundación de Tenochtitlan
+3 | Sí | Ciencia | En promedio, ¿qué planeta está más cerca de la Tierra? | Mercurio | Venus
+3 | Sí | Cuerpo humano | ¿Quién tiene más huesos? | Un bebé recién nacido | Un adulto
+3 | Sí | Marcas y tecnología | ¿Qué se inventó primero? | El encendedor | Los cerillos
+3 | Sí | Ciencia | ¿Qué apareció primero en la Tierra? | Los tiburones | Los árboles
+3 | Sí | Ciencia | ¿Dónde hace más frío? | Polo Sur | Polo Norte
+3 | Sí | Lógica y números | ¿Qué es más? | Seis docenas y media | Media docena de docenas
+1 | No | Arte y letras | ¿Quién escribió «El laberinto de la soledad»? | Octavio Paz | Carlos Fuentes | Juan Rulfo | Elena Poniatowska
+1 | No | Geografía | ¿Cuál es el río más largo de Europa? | Volga | Danubio | Rin | Sena
+1 | No | Ciencia | ¿En qué año llegó el ser humano a la Luna por primera vez? | 1969 | 1967 | 1971 | 1965
+1 | No | Arte y letras | ¿Qué artista pintó los relojes derretidos de «La persistencia de la memoria»? | Salvador Dalí | René Magritte | Joan Miró | Pablo Picasso
+1 | No | Ciencia | ¿Quién formuló la teoría de la relatividad? | Albert Einstein | Isaac Newton | Stephen Hawking | Niels Bohr
+1 | No | Geografía | ¿En qué estado está la zona arqueológica de Palenque? | Chiapas | Yucatán | Tabasco | Campeche
+1 | No | Música | ¿De qué país es el grupo ABBA? | Suecia | Noruega | Dinamarca | Países Bajos
+1 | No | Deportes | ¿En qué país se jugó el Mundial de futbol de 2010? | Sudáfrica | Brasil | Alemania | Corea del Sur
+1 | No | Cine | ¿Quién dirigió la película «Roma» (2018)? | Alfonso Cuarón | Guillermo del Toro | Alejandro G. Iñárritu | Carlos Reygadas
+1 | No | Ciencia | ¿Cuál es el símbolo químico del hierro? | Fe | Hi | Ir | H
+1 | No | Historia | ¿En qué año comenzó la Primera Guerra Mundial? | 1914 | 1918 | 1939 | 1905
+1 | No | Cuerpo humano | ¿Qué órgano produce la insulina? | Páncreas | Hígado | Riñón | Estómago
+1 | No | Geografía | ¿Cuál es la capital de Egipto? | El Cairo | Alejandría | Luxor | Guiza
+1 | No | Arte y letras | ¿Quién escribió «Romeo y Julieta»? | William Shakespeare | Charles Dickens | Oscar Wilde | Christopher Marlowe
+1 | No | Marcas y tecnología | ¿Quién fundó Microsoft junto con Paul Allen? | Bill Gates | Steve Jobs | Steve Wozniak | Larry Page
+1 | No | Historia | ¿Quién era presidente de México durante la expropiación petrolera de 1938? | Lázaro Cárdenas | Plutarco Elías Calles | Manuel Ávila Camacho | Álvaro Obregón
+2 | No | Geografía | ¿Cuál es el lago más profundo del mundo? | Baikal | Tanganica | Titicaca | Superior
+2 | No | Historia | ¿En qué año cayó Constantinopla en manos de los otomanos? | 1453 | 1492 | 1204 | 1517
+2 | No | Ciencia | ¿Cuál es el metal más abundante en la corteza terrestre? | Aluminio | Hierro | Cobre | Oro
+2 | No | Arte y letras | ¿Quién pintó «El hombre controlador del universo» en el Palacio de Bellas Artes? | Diego Rivera | José Clemente Orozco | David Alfaro Siqueiros | Juan O'Gorman
+2 | No | Música | ¿Cuántas sinfonías completó Beethoven? | 9 | 7 | 10 | 12
+2 | No | Arte y letras | ¿Qué escritor mexicano ganó el Premio Nobel de Literatura? | Octavio Paz | Carlos Fuentes | Juan Rulfo | Alfonso Reyes
+2 | No | Geografía | ¿Cuál es el estado menos poblado de México? | Colima | Baja California Sur | Campeche | Tlaxcala
+2 | No | Deportes | ¿Qué país ha ganado más medallas de oro en Juegos Olímpicos de verano? | Estados Unidos | Unión Soviética | China | Reino Unido
+2 | No | Ciencia | ¿Cuál es la luna más grande del sistema solar? | Ganímedes | Titán | Ío | La Luna
+2 | No | Geografía | ¿Cuál es el país más grande de África por superficie? | Argelia | República Democrática del Congo | Sudán | Libia
+2 | No | Historia | ¿En qué año se firmaron los Tratados de Córdoba? | 1821 | 1810 | 1824 | 1836
+2 | No | Cuerpo humano | ¿Cuántos huesecillos hay en el oído medio? | 3 | 2 | 4 | 5
+2 | Sí | Historia | ¿Quién fue el primer emperador romano? | Augusto | Julio César | Nerón | Calígula
+2 | Sí | Ciencia | ¿Cuál es el símbolo químico del potasio? | K | P | Po | Pt
+2 | Sí | Cine | ¿Qué película mexicana ganó el Óscar a Mejor Película en Lengua Extranjera? | Roma | El laberinto del fauno | Amores perros | Y tu mamá también
+2 | Sí | Geografía | ¿En qué país está el monte Kilimanjaro? | Tanzania | Kenia | Uganda | Etiopía
+2 | Sí | Arte y letras | ¿Qué país tiene más hablantes nativos de español? | México | España | Estados Unidos | Colombia
+2 | Sí | Arte y letras | ¿Cuál es el idioma con más hablantes nativos del mundo? | Chino mandarín | Inglés | Español | Hindi
+2 | Sí | Lógica y números | ¿Cuánto es 0.1 × 0.1? | 0.01 | 0.1 | 0.2 | 1
+3 | Sí | Geografía | ¿Cuál es la capital de Marruecos? | Rabat | Casablanca | Marrakech | Fez
+3 | Sí | Geografía | ¿Cuál es la capital de Vietnam? | Hanói | Ciudad Ho Chi Minh | Da Nang | Hue
+3 | Sí | Geografía | ¿Cuál es la capital de Nigeria? | Abuya | Lagos | Kano | Ibadán
+3 | Sí | Naturaleza | ¿Qué animal tiene la gestación más larga? | Elefante africano | Ballena azul | Jirafa | Rinoceronte
+3 | Sí | Geografía | ¿Cuál es el río más caudaloso del mundo? | Amazonas | Nilo | Misisipi | Yangtsé
+3 | Sí | Ciencia | ¿A qué temperatura marcan lo mismo los grados Celsius y Fahrenheit? | −40 | 0 | 32 | −32
+3 | Sí | Historia | ¿En qué país se usaron por primera vez los billetes de papel? | China | Italia | Inglaterra | Persia
+3 | Sí | Lógica y números | Un avión se estrella justo en la frontera entre México y Estados Unidos. ¿Dónde entierran a los sobrevivientes? | En ningún lado | En México | En Estados Unidos | Donde decidan sus familias
+3 | Sí | Lógica y números | El doctor te da 3 pastillas y te dice que tomes una cada media hora. ¿Cuánto tardas en tomarlas todas? | 1 hora | 1 hora y media | 30 minutos | 2 horas
+3 | Sí | Lógica y números | En una carrera rebasas al que va en segundo lugar. ¿En qué lugar vas? | Segundo | Primero | Tercero | Depende de la carrera
+3 | No | Historia | ¿Cuántas esposas tuvo Enrique VIII de Inglaterra? | 6 | 8 | 4 | 5
+2 | No | Geografía | ¿En qué estado está el Nevado de Toluca? | Estado de México | Michoacán | Puebla
+2 | No | Historia | ¿Quién gobernó México como emperador entre 1864 y 1867? | Maximiliano de Habsburgo | Agustín de Iturbide | Napoleón III
+2 | Sí | Ciencia | Botánicamente, ¿qué es el cacahuate? | Una leguminosa | Una nuez | Una semilla de árbol
+2 | No | Arte y letras | ¿En qué ciudad está el Museo del Prado? | Madrid | Barcelona | Sevilla
+2 | No | Geografía | ¿Qué estrecho separa a España de África? | Gibraltar | Bósforo | Magallanes
+2 | No | Geografía | ¿Cuál es el país sin salida al mar más grande del mundo? | Kazajistán | Mongolia | Bolivia
+2 | No | Música | ¿Cuántas cuerdas tiene un violonchelo? | 4 | 5 | 6
+2 | No | Ciencia | ¿Qué gas noble da el color rojo-naranja de los letreros luminosos clásicos? | Neón | Argón | Helio
+3 | No | Ciencia | ¿Qué planeta tiene el día más corto? | Júpiter | Saturno | Mercurio
+3 | No | Cuerpo humano | ¿Cuántos músculos tiene aproximadamente el cuerpo humano? | Más de 600 | Alrededor de 200 | Alrededor de 400
+3 | Sí | Naturaleza | ¿Cuántas patas tiene una mariposa? | 6 | 4 | 8
+3 | Sí | Geografía | ¿En qué continente está la mayor parte del territorio de Rusia? | Asia | Europa | Mitad y mitad
+3 | Sí | Ciencia | ¿Cuál es la temperatura más baja que puede existir en teoría? | −273.15 °C | −100 °C | −459.67 °C
+3 | Sí | Geografía | ¿Por cuál de estos países NO pasa la línea del ecuador? | Venezuela | Colombia | Brasil
+3 | Sí | Comida y bebida | ¿De qué color eran las primeras zanahorias cultivadas? | Moradas o amarillas | Naranjas | Rojas
+3 | Sí | Ciencia | Sin contar el aire, sueltas una bala y al mismo tiempo disparas otra en horizontal desde la misma altura. ¿Cuál toca el piso primero? | Al mismo tiempo | La que se soltó | La disparada
+3 | Sí | Lógica y números | ¿Cuántos animales de cada especie metió Moisés en el arca? | Ninguno | 2 | 7
+3 | Sí | Lógica y números | ¿Qué palabra se escribe incorrectamente en todos los diccionarios? | «Incorrectamente» | «Ortografía» | «Diccionario»
+3 | Sí | Historia | Según la Constitución de EE. UU., ¿cuál fue la primera capital del país? | Nueva York | Filadelfia | Washington
+3 | Sí | Historia | ¿Cuánto duró en el cargo el presidente Pedro Lascuráin? | Menos de una hora | 3 días | 1 semana
+3 | Sí | Historia | ¿Cuánto duró la Guerra de los Treinta Años? | 30 años | 31 años | 29 años
+3 | Sí | Geografía | ¿Qué es más largo? | La Gran Muralla China, contando todos sus tramos | El diámetro de la Tierra
+3 | Sí | Historia | ¿Todavía había mamuts vivos cuando se construyó la Gran Pirámide de Guiza? | Sí | No
+3 | Sí | Geografía | ¿Qué ciudad está más al sur? | Ciudad de México | Mérida
+3 | Sí | Geografía | ¿Qué ciudad está más al este? | Miami | Cancún
+3 | Sí | Ciencia | ¿Qué es más ancho? | Australia | La Luna
+3 | Sí | Historia | ¿Qué universidad se fundó primero? | La Real Universidad de México | Harvard
+3 | Sí | Naturaleza | ¿Qué tiene más dientes? | Un caracol | Un tiburón
+2 | Sí | Naturaleza | ¿Qué corre más rápido? | Un hipopótamo | Una persona promedio
+2 | Sí | Naturaleza | ¿Los murciélagos son ciegos? | No, ven | Sí, son ciegos
+2 | Sí | Ciencia | ¿Dónde hay más agua dulce del planeta? | En hielo y glaciares | En ríos y lagos
+1 | No | Cine | ¿Qué actor interpretó a Jack en «Titanic»? | Leonardo DiCaprio | Brad Pitt | Matt Damon | Johnny Depp
+1 | No | Música | ¿A qué cantante se le conoce como «El Divo de Juárez»? | Juan Gabriel | José José | Vicente Fernández | Joan Sebastian
+1 | No | Música | ¿A quién se le conoce como «El Príncipe de la Canción»? | José José | Luis Miguel | Juan Gabriel | Emmanuel
+1 | No | Televisión | Además de El Chavo, ¿qué personaje creó Chespirito? | El Chapulín Colorado | Cantinflas | Capulina | El Santo
+1 | No | Televisión | ¿En qué ciudad vive la familia Simpson? | Springfield | Shelbyville | Quahog | South Park
+1 | No | Música | ¿De qué país es la cantante Shakira? | Colombia | Venezuela | México | Argentina
+1 | No | Deportes | ¿Qué club mexicano es conocido como «las Chivas»? | Guadalajara | Atlas | Toluca | Pachuca
+1 | No | Cine | ¿Cómo se llama el león protagonista de «El rey león»? | Simba | Mufasa | Scar | Nala
+1 | No | Juegos y juguetes | ¿Cómo se llama el hermano de Mario en los videojuegos de Nintendo? | Luigi | Wario | Toad | Yoshi
+1 | No | Música | ¿Qué banda grabó el álbum «Abbey Road»? | The Beatles | The Rolling Stones | Queen | Pink Floyd
+1 | No | Cine | ¿Qué superhéroe es Peter Parker? | Spider-Man | Batman | Superman | Iron Man
+1 | No | Música | ¿Qué cantante es conocida como «la Reina del Pop»? | Madonna | Britney Spears | Lady Gaga | Whitney Houston
+1 | No | Cine | ¿Cómo se llama el joven mago de la saga escrita por J. K. Rowling? | Harry Potter | Gandalf | Merlín | Frodo
+1 | No | Televisión | ¿En qué serie un profesor de química se convierte en narcotraficante? | Breaking Bad | Narcos | Ozark | Los Soprano
+1 | No | Deportes | ¿Qué luchador era conocido como «el Enmascarado de Plata»? | El Santo | Blue Demon | Mil Máscaras | Huracán Ramírez
+1 | No | Música | ¿De qué país era el grupo Soda Stereo? | Argentina | Chile | México | España
+1 | No | Cine | ¿Qué película de Pixar gira en torno al Día de Muertos? | Coco | Valiente | Intensa-Mente | Up
+1 | No | Deportes | ¿Qué boxeador mexicano es conocido como «Canelo»? | Saúl Álvarez | Julio César Chávez | Juan Manuel Márquez | Érik Morales
+1 | No | Música | ¿De dónde es el cantante Bad Bunny? | Puerto Rico | Colombia | República Dominicana | Panamá
+1 | No | Cine | ¿Cómo se llama el vaquero protagonista de «Toy Story»? | Woody | Buzz Lightyear | Jessie | Andy
+1 | No | Música | ¿Qué cantante mexicano es conocido como «el Sol de México»? | Luis Miguel | Cristian Castro | Alejandro Fernández | Juan Gabriel
+1 | No | Cine | ¿En qué saga aparecen Frodo y Gandalf? | El Señor de los Anillos | Harry Potter | Las crónicas de Narnia | Juego de tronos
+1 | No | Deportes | ¿En qué categoría compitió Checo Pérez con Red Bull? | Fórmula 1 | NASCAR | IndyCar | Rally
+1 | No | Televisión | En «Bob Esponja», ¿cómo se llama la estrella de mar? | Patricio | Calamardo | Don Cangrejo | Plankton
+1 | No | Juegos y juguetes | ¿Qué empresa creó la consola PlayStation? | Sony | Nintendo | Sega | Microsoft
+1 | No | Música | ¿Cómo se llamaba la banda de Freddie Mercury? | Queen | Kiss | Aerosmith | Genesis
+1 | No | Música | ¿Qué artista lanzó el álbum «Thriller»? | Michael Jackson | Prince | Stevie Wonder | Lionel Richie
+1 | No | Música | ¿De qué país es el grupo BTS? | Corea del Sur | Japón | China | Tailandia
+1 | No | Televisión | ¿En qué serie aparece la casa Stark? | Juego de tronos | Vikingos | The Witcher | The Crown
+1 | No | Cine | ¿Qué actor interpretó a Iron Man en las películas de Marvel? | Robert Downey Jr. | Chris Evans | Chris Hemsworth | Mark Ruffalo
+1 | No | Deportes | ¿Cuántos aros tiene el símbolo olímpico? | 5 | 4 | 6 | 7
+1 | No | Cine | ¿En qué película aparece el payaso Pennywise? | It | Saw | Halloween | Scream
+1 | No | Música | ¿Qué banda grabó «Rayando el sol»? | Maná | Café Tacvba | Caifanes | Molotov
+1 | No | Geografía | ¿Qué ciudad es conocida como «la Perla Tapatía»? | Guadalajara | Puebla | Morelia | Veracruz
+1 | No | Comida y bebida | ¿De qué estado es típica la cochinita pibil? | Yucatán | Oaxaca | Puebla | Jalisco
+1 | No | Comida y bebida | ¿De qué estado es típica la tlayuda? | Oaxaca | Chiapas | Guerrero | Puebla
+1 | No | Geografía | ¿En qué estado está Cancún? | Quintana Roo | Yucatán | Campeche | Tabasco
+1 | No | México cotidiano | ¿Qué se celebra en México el 12 de diciembre? | Día de la Virgen de Guadalupe | Día de Reyes | La Candelaria | Día de la Raza
+1 | No | México cotidiano | ¿Qué fecha se celebra el Día del Niño en México? | 30 de abril | 1 de junio | 6 de enero | 10 de mayo
+1 | No | Marcas y tecnología | ¿De qué país es la marca de autos Kia? | Corea del Sur | Japón | China | Taiwán
+1 | No | Marcas y tecnología | ¿De qué país es la marca de ropa Zara? | España | Italia | Francia | Portugal
+1 | No | Historia | ¿A quién se le conocía como «el Caudillo del Sur»? | Emiliano Zapata | Francisco Villa | Venustiano Carranza | Álvaro Obregón
+1 | No | Arte y letras | ¿Con qué pintor estuvo casada Frida Kahlo? | Diego Rivera | Rufino Tamayo | José Clemente Orozco | Dr. Atl
+1 | Sí | Comida y bebida | ¿De qué planta se obtiene el tequila? | Agave azul | Maguey pulquero | Sotol | Caña de azúcar
+1 | Sí | México cotidiano | ¿Qué se esconde dentro de la rosca de reyes en México? | Muñequitos del Niño Dios | Monedas | Un anillo | Habas
+2 | No | Televisión | ¿Cuántas temporadas tuvo «Friends»? | 10 | 8 | 9 | 12
+2 | No | Televisión | ¿Cómo se llama la cafetería de «Friends»? | Central Perk | Monk's Café | MacLaren's | Luke's
+2 | No | Música | ¿En qué ciudad se formaron The Beatles? | Liverpool | Londres | Manchester | Birmingham
+2 | No | Deportes | ¿Qué futbolista mexicano del Real Madrid era conocido como «Hugol»? | Hugo Sánchez | Rafael Márquez | Javier Hernández | Cuauhtémoc Blanco
+2 | No | Cine | ¿Qué película fue la primera en lengua no inglesa en ganar el Óscar a Mejor Película? | Parásitos | Roma | 1917 | Joker
+2 | No | Deportes | ¿En qué año ganó México la medalla de oro olímpica en futbol varonil? | 2012 | 2008 | 2016 | 1968
+2 | No | Cine | ¿Quién dirigió «Tiburón» (1975)? | Steven Spielberg | George Lucas | Martin Scorsese | Francis Ford Coppola
+2 | No | Cine | ¿Cuál fue el primer largometraje animado de Disney? | Blancanieves y los siete enanos | Pinocho | Fantasía | Dumbo
+2 | No | Música | ¿Qué cantante lanzó el álbum «El mal querer»? | Rosalía | Shakira | Karol G | Natalia Lafourcade
+2 | No | Deportes | ¿En qué estadio se jugaron las finales de los Mundiales de 1970 y 1986? | Estadio Azteca | Estadio Jalisco | Estadio Olímpico Universitario | Estadio Cuauhtémoc
+2 | No | Música | ¿Qué banda grabó el álbum «Re» (1994)? | Café Tacvba | Maná | Caifanes | El Tri
+2 | No | Cine | ¿Qué director ganó el Óscar a Mejor Director por «El renacido»? | Alejandro G. Iñárritu | Alfonso Cuarón | Guillermo del Toro | Luis Mandoki
+2 | No | Juegos y juguetes | ¿De qué país es la marca LEGO? | Dinamarca | Alemania | Suecia | Países Bajos
+2 | No | Geografía | ¿Qué ciudad es conocida como «la Sultana del Norte»? | Monterrey | Saltillo | Chihuahua | Torreón
+2 | No | Marcas y tecnología | ¿Cuántos caracteres permitía originalmente un tuit? | 140 | 160 | 280 | 100
+2 | Sí | Cine | ¿Qué actriz nacida en México ganó el Óscar por «12 años esclavo»? | Lupita Nyong'o | Salma Hayek | Yalitza Aparicio | Eiza González
+2 | Sí | Cine | ¿Cuántas películas tiene la saga original de Harry Potter? | 8 | 7 | 6 | 9
+2 | Sí | México cotidiano | ¿Quién aparece en el billete de 500 pesos actual? | Benito Juárez | Diego Rivera y Frida Kahlo | Miguel Hidalgo | Sor Juana Inés de la Cruz
+2 | Sí | Música | ¿Con qué video se inauguró MTV en 1981? | «Video Killed the Radio Star» | «Thriller» | «Billie Jean» | «Take On Me»
+3 | Sí | México cotidiano | ¿Qué animal aparece en el billete de 500 pesos actual? | Ballena gris | Jaguar | Ajolote | Mariposa monarca
+3 | No | Marcas y tecnología | ¿Cómo se llama el primer video que se subió a YouTube? | «Me at the zoo» | «Charlie bit my finger» | «Gangnam Style» | «Evolution of Dance»
+1 | No | Cine | ¿Qué superhéroe vive en Ciudad Gótica? | Batman | Superman | Flash
+1 | No | Música | ¿Qué cantante es conocido como «el Rey del Pop»? | Michael Jackson | Elvis Presley | Prince
+1 | No | Deportes | ¿En qué deporte se disputa el Super Bowl? | Futbol americano | Beisbol | Basquetbol
+1 | No | Cine | ¿Qué actor protagonizó «Nosotros los pobres» (1948)? | Pedro Infante | Jorge Negrete | Cantinflas
+1 | No | Cine | ¿Cómo se llamaba el personaje más famoso de Mario Moreno? | Cantinflas | Tin Tan | Resortes
+1 | No | Televisión | ¿Cómo se llamaba el programa musical que conducía Raúl Velasco? | Siempre en Domingo | Hoy | Sábado Gigante
+1 | No | Juegos y juguetes | ¿Cuántas casillas tiene un tablero de ajedrez? | 64 | 81 | 100
+1 | No | Juegos y juguetes | En el ajedrez, ¿qué pieza puede saltar sobre las demás? | El caballo | El alfil | La torre
+1 | Sí | Comida y bebida | ¿De qué está hecha la tortilla española? | Huevo y papa | Maíz | Harina de trigo
+1 | Sí | Geografía | ¿Cuál de estos países NO tiene frontera con México? | Honduras | Belice | Guatemala
+1 | No | Comida y bebida | ¿Con qué se rellena tradicionalmente el chile en nogada? | Picadillo | Queso | Frijoles
+1 | No | Deportes | ¿Qué equipo es conocido como «los Rayados»? | Monterrey | Tigres | Santos
+2 | No | Música | ¿De qué país es la banda U2? | Irlanda | Reino Unido | Escocia
+2 | No | Deportes | ¿Cuántos jugadores tiene en la cancha un equipo de voleibol? | 6 | 5 | 7
+2 | No | Televisión | En «Los Simpson», ¿cómo se llama el bar al que va Homero? | La taberna de Moe | El Kwik-E-Mart | El Krusty Burger
+2 | No | Deportes | ¿Cuántos sets hay que ganar en un partido varonil de Grand Slam? | 3 | 2 | 4
+2 | No | México cotidiano | ¿Cuántas posadas se celebran antes de Navidad? | 9 | 7 | 12
+2 | No | México cotidiano | ¿De qué color es la Línea 1 del Metro de la Ciudad de México? | Rosa | Azul | Verde
+2 | No | México cotidiano | ¿Cuántas líneas tiene el Metro de la Ciudad de México? | 12 | 10 | 14
+2 | No | Deportes | ¿A qué altura está el aro de basquetbol? | 3.05 m | 2.75 m | 3.50 m
+2 | Sí | Cine | ¿Cuántos premios Óscar ganó «Titanic»? | 11 | 9 | 14
+2 | Sí | Cine | En «Matrix», ¿de qué color es la pastilla que toma Neo para conocer la verdad? | Roja | Azul | Verde
+2 | Sí | Música | ¿Quién compuso «Bésame mucho»? | Consuelo Velázquez | Agustín Lara | Armando Manzanero
+2 | Sí | Cine | ¿Cuál es el nombre real de Hulk? | Bruce Banner | Bruce Wayne | Peter Banner
+2 | Sí | Arte y letras | En la novela de Mary Shelley, ¿quién es Frankenstein? | El doctor que crea al monstruo | El monstruo | El pueblo donde ocurre la historia
+2 | Sí | Juegos y juguetes | En «The Legend of Zelda», ¿quién es Zelda? | La princesa | El héroe | El villano
+2 | Sí | Deportes | ¿Cuánto dura en total un tiempo extra en futbol? | 30 minutos | 15 minutos | 20 minutos
+2 | Sí | Juegos y juguetes | ¿Cuántas cartas tiene la lotería mexicana tradicional? | 54 | 52 | 50
+2 | Sí | México cotidiano | En Estados Unidos, ¿qué se celebra el Cinco de Mayo? | La Batalla de Puebla | La Independencia de México | La Revolución Mexicana
+3 | Sí | Cine | En «El mago de Oz» de 1939, ¿de qué color son las zapatillas de Dorothy? | Rojas | Plateadas | Doradas
+3 | Sí | Cine | ¿Cuál es la frase real de Darth Vader en «El imperio contraataca»? | «No, yo soy tu padre» | «Luke, yo soy tu padre» | «Yo soy tu padre, Luke»
+3 | Sí | Cine | En «Casablanca», ¿alguien dice exactamente «Tócala otra vez, Sam»? | No, nunca se dice así | Sí, la dice Rick | Sí, la dice Ilsa
+3 | No | Marcas y tecnología | ¿Qué significan las siglas BMW en alemán? | Fábrica de Motores de Baviera | Motores de Berlín | Máquinas de Baviera y Wurtemberg
+1 | No | Cine | ¿Qué película salió primero? | «Toy Story» | «Shrek»
+1 | No | Televisión | ¿Qué serie tiene más temporadas? | «Los Simpson» | «Friends»
+1 | No | Geografía | ¿Dónde está el Paseo de la Fama con estrellas en la banqueta? | Los Ángeles | Nueva York
+2 | No | Marcas y tecnología | ¿Qué apareció primero? | Google | Facebook
+2 | No | Marcas y tecnología | ¿Qué salió primero? | El iPod | YouTube
+2 | No | Deportes | ¿Quién ganó más Copas del Mundo como jugador? | Pelé | Diego Maradona
+2 | Sí | Cine | ¿Qué película se estrenó primero? | «Tiburón» | «Star Wars»
+3 | Sí | Música | ¿Quién nació primero? | Paulina Rubio | Thalía
+3 | Sí | Marcas y tecnología | ¿Qué empresa es más antigua? | Nintendo | Ford
+3 | Sí | Historia | ¿Qué abrió primero? | Disneylandia | El Estadio Azteca
+3 | Sí | Historia | ¿Qué existió primero? | La Coca-Cola | La Torre Eiffel
+3 | Sí | Marcas y tecnología | ¿Qué se inventó primero? | El fax | El teléfono
+1 | No | Farándula | ¿Qué actriz era conocida como «la Doña»? | María Félix | Dolores del Río | Silvia Pinal | Katy Jurado
+1 | No | Farándula | ¿De qué grupo infantil salieron Thalía y Paulina Rubio? | Timbiriche | Menudo | Parchís | Garibaldi
+1 | No | Farándula | ¿De qué grupo juvenil salió Ricky Martin? | Menudo | Timbiriche | Magneto | Los Chamos
+1 | No | Farándula | ¿A qué cantante se le conoce como «la Chica Dorada»? | Paulina Rubio | Thalía | Gloria Trevi | Lucero
+1 | No | Farándula | ¿A quién se le conoce como «el Buki»? | Marco Antonio Solís | Joan Sebastian | Pepe Aguilar | Marco Antonio Muñiz
+1 | No | Farándula | ¿Qué grupo musical nació de la telenovela «Rebelde»? | RBD | Kabah | OV7 | Sentidos Opuestos
+1 | No | Farándula | ¿Qué actriz mexicana interpretó a Frida Kahlo en la película «Frida» (2002)? | Salma Hayek | Kate del Castillo | Ana de la Reguera | Eiza González
+1 | No | Farándula | ¿A qué cantante se le conocía como «la Diva de la Banda»? | Jenni Rivera | Selena | Paquita la del Barrio | Lupillo Rivera
+1 | No | Farándula | ¿A qué cantante se le conocía como «la Reina del Tex-Mex»? | Selena | Jenni Rivera | Gloria Trevi | Ana Gabriel
+1 | No | Farándula | ¿Qué actor interpretaba al Chavo del 8? | Roberto Gómez Bolaños | Carlos Villagrán | Ramón Valdés | Rubén Aguirre
+1 | No | Farándula | ¿Qué actriz de «Roma» fue nominada al Óscar como Mejor Actriz? | Yalitza Aparicio | Marina de Tavira | Nancy García | Daniela Demesa
+2 | No | Farándula | ¿Cuál es el nombre real de Lady Gaga? | Stefani Germanotta | Stefani Gaga | Lady Germanotta | Stephanie Garcia
+2 | No | Farándula | ¿Cuál es el nombre real de Bad Bunny? | Benito Antonio Martínez Ocasio | Benito Antonio Ozuna | Juan Luis Martínez | José Benito Rivera
+2 | No | Farándula | ¿Cuál es el nombre real de Don Francisco, de «Sábado Gigante»? | Mario Kreutzberger | Francisco Martínez | Mario Moreno | Francisco Kreutz
+2 | No | Farándula | ¿Qué actor interpretó a Chava Iglesias en «Club de Cuervos»? | Luis Gerardo Méndez | Diego Luna | Gael García Bernal | Alfonso Herrera
+2 | Sí | Farándula | ¿Cuál es el nombre real de Freddie Mercury? | Farrokh Bulsara | Frederick Mercury | Fred Bulsara Mercer | Farid Mercurio
+2 | Sí | Farándula | ¿Cuál es el nombre real de Elton John? | Reginald Dwight | John Elton | Reginald John | Elton Hercules
+3 | Sí | Farándula | ¿Cuál es el nombre real de Bruno Mars? | Peter Gene Hernández | Bruno Hernández | Peter Mars | Bruno Gene Martínez
+3 | Sí | Farándula | ¿Cuántas actrices de «Roma» fueron nominadas al Óscar? | 2 | 1 | 3
+2 | No | Farándula | ¿De dónde es originario Ricky Martin? | Puerto Rico | Cuba | República Dominicana
+2 | Sí | Farándula | ¿Quién nació primero? | Luis Miguel | Alejandro Fernández
+1 | No | Reality shows | ¿Cómo se llama el cuarto donde los habitantes de «Big Brother» hablan a solas con la cámara? | El confesionario | El cuarto de castigo | La sala de nominaciones | El estudio
+1 | No | Reality shows | ¿Qué hacen los concursantes en «Tu cara me suena»? | Imitan a cantantes famosos | Cocinan platillos de chefs | Bailan en pareja | Resuelven retos físicos
+1 | No | Reality shows | En «Survivor», ¿cómo se llama la reunión donde se vota para eliminar a alguien? | Consejo tribal | Mesa de nominaciones | Ronda final | Duelo de eliminación
+1 | No | Reality shows | ¿Qué programa es famoso por su circuito de obstáculos con caídas al agua? | Wipeout | MasterChef | Big Brother | Survivor
+1 | No | Reality shows | ¿En qué se compite en «MasterChef»? | Cocina | Canto | Baile | Supervivencia
+1 | No | Reality shows | ¿Qué pone a prueba «La isla de las tentaciones»? | La fidelidad de las parejas | La resistencia física | El talento musical | La cocina
+1 | No | Reality shows | ¿En qué programa aparece la frase «la tribu ha hablado»? | Survivor | Big Brother | La Academia | Wipeout
+2 | No | Reality shows | ¿En qué novela se inspira el nombre de «Big Brother»? | «1984», de George Orwell | «Un mundo feliz», de Aldous Huxley | «Fahrenheit 451», de Ray Bradbury | «El proceso», de Franz Kafka
+2 | No | Reality shows | ¿Qué tipo de retos tenía «Factor miedo» (Fear Factor)? | Pruebas extremas y asquerosas | Preguntas de cultura general | Retos de cocina | Concursos de baile
+2 | No | Reality shows | ¿En qué país se creó el formato original de «MasterChef»? | Reino Unido | Estados Unidos | Australia | Países Bajos
+2 | Sí | Reality shows | ¿En qué país nació el formato de «Big Brother»? | Países Bajos | Estados Unidos | Reino Unido | España
+2 | Sí | Reality shows | ¿Cómo se llamaba originalmente en Reino Unido el formato de «The Money Drop»? | The Million Pound Drop | The Big Money Drop | Drop the Money | The Cash Drop
+3 | Sí | Reality shows | ¿En qué país se transmitió por primera vez el formato de «Survivor»? | Suecia | Estados Unidos | Reino Unido | Australia
+3 | No | Reality shows | ¿Quién creó el formato de «Big Brother»? | John de Mol | Mark Burnett | Simon Cowell | Gordon Ramsay
+2 | No | Reality shows | ¿Cuál es el lema en inglés de «Survivor»? | Outwit, Outplay, Outlast | Survive, Win, Repeat | Last One Standing
+2 | Sí | Reality shows | ¿En qué año empezó «Big Brother» en México? | 2002 | 1999 | 2005
+3 | Sí | Reality shows | ¿Qué formato se estrenó primero en el mundo? | «Survivor» | «Big Brother»
+1 | No | Televisión | ¿En qué ciudad inglesa se desarrolla «Peaky Blinders»? | Birmingham | Londres | Liverpool | Manchester
+1 | No | Televisión | ¿Cómo se llama el conductor de «Sábado Gigante»? | Don Francisco | Raúl Velasco | Paco Stanley | Chabelo
+1 | No | Televisión | ¿Qué personaje de Xavier López era «el amigo de todos los niños»? | Chabelo | Cepillín | Chespirito | Pipo
+2 | Sí | Televisión | ¿Cuál de estas telenovelas NO protagonizó Thalía? | Rubí | Marimar | María Mercedes | María la del Barrio
+2 | No | Televisión | ¿Cómo se llama la familia de «Una familia de diez»? | Los López | Los Pérez | Los García | Los Martínez
+2 | Sí | Televisión | ¿Cuántos años estuvo al aire «En familia con Chabelo»? | 48 | 30 | 25 | 60
+1 | Sí | Cine | ¿Cómo se llama el hobbit que carga el Anillo en «El Señor de los Anillos»? | Frodo | Bilbo | Sam | Pippin
+1 | Sí | Cine | En «Toy Story», ¿cómo se llama el niño dueño de los juguetes? | Andy | Sid | Bonnie | Woody
+1 | Sí | Cine | ¿Qué tipo de pez es Dory en «Buscando a Nemo»? | Pez cirujano azul | Pez payaso | Pez ángel | Pez globo
+1 | No | Cine | ¿Qué superhéroe tiene un martillo llamado Mjolnir? | Thor | Hulk | Capitán América | Loki
+1 | No | Cine | ¿Quién es el villano principal de «Avengers: Infinity War»? | Thanos | Ultrón | Loki | Galactus
+2 | No | Cine | En «Terminator 2», ¿quién dice «Hasta la vista, baby»? | El T-800 | John Connor | Sarah Connor | El T-1000
+1 | Sí | Televisión | ¿Cómo se llama el perro de los Simpson? | Ayudante de Santa | Bola de Nieve | Pluto | Odie
+1 | No | Televisión | En «Los Simpson», ¿cuántos hijos tienen Homero y Marge? | 3 | 2 | 4 | 5
+1 | No | Televisión | ¿Qué personaje de «Los Simpson» dice «¡Excelente!» frotándose las manos? | El señor Burns | Smithers | Moe | Flanders
+1 | Sí | Televisión | ¿Cómo se llama el pueblo donde ocurre «Stranger Things»? | Hawkins | Derry | Riverdale | Springfield
+1 | No | Televisión | ¿En qué serie los asaltantes usan máscaras de Dalí? | La casa de papel | Élite | El juego del calamar | Narcos
+1 | No | Televisión | ¿De qué país es la serie «El juego del calamar»? | Corea del Sur | Japón | China | Tailandia
+1 | Sí | Televisión | ¿Qué actriz interpretaba a la Chilindrina? | María Antonieta de las Nieves | Florinda Meza | Angelines Fernández | Rosita Fornés
+1 | Sí | Televisión | En «El Chavo del 8», ¿qué personaje interpretaba Florinda Meza? | Doña Florinda | La Chilindrina | Doña Clotilde | Paty
+1 | Sí | Música | ¿Qué banda tenía como vocalista a Kurt Cobain? | Nirvana | Foo Fighters | Pearl Jam | Soundgarden
+1 | No | Música | ¿Qué cantante colombiano grabó «La camisa negra»? | Juanes | Carlos Vives | Maluma | J Balvin
+1 | No | Música | ¿Con quién compartió Shakira el medio tiempo del Super Bowl de 2020? | Jennifer Lopez | Beyoncé | Rihanna | Lady Gaga
+1 | No | Música | ¿Qué dúo español grabó «Macarena»? | Los del Río | Los del Mar | Los Lobos | Los Panchos
+2 | No | Música | ¿Qué cantante lanzó el álbum «21»? | Adele | Taylor Swift | Amy Winehouse | Beyoncé
+2 | Sí | Música | ¿Cuántos integrantes tiene el grupo BTS? | 7 | 5 | 6 | 9
+1 | No | Música | ¿A quién se le conoce como «el Rey de la música ranchera»? | Vicente Fernández | Pedro Infante | Antonio Aguilar | Javier Solís
+2 | Sí | Farándula | ¿Cuál es el nombre real de Thalía? | Ariadna Thalía Sodi Miranda | Thalía Rubio Sodi | Ariadna Paulina Sodi | Thalía Miranda Mottola
+2 | Sí | Farándula | ¿Cuál era el nombre real de Tin Tan? | Germán Valdés | Manuel Valdés | Mario Moreno | Adalberto Martínez
+2 | No | Farándula | ¿Cuál era el nombre real de Cantinflas? | Mario Moreno Reyes | Germán Valdés | Adalberto Martínez | Gaspar Henaine
+1 | Sí | Farándula | ¿Qué actriz interpretó a Selena en la película de 1997? | Jennifer Lopez | Selena Gomez | Eva Longoria | Salma Hayek
+1 | Sí | Deportes | ¿Cuántos jugadores tiene en el campo un equipo de futbol americano? | 11 | 9 | 12 | 10
+1 | No | Deportes | ¿Cuántos hoyos tiene un recorrido estándar de golf? | 18 | 9 | 12 | 20
+1 | No | Deportes | ¿Cuántas entradas tiene un juego reglamentario de beisbol de Grandes Ligas? | 9 | 7 | 10 | 12
+2 | Sí | Deportes | ¿Cuántos minutos dura un partido de la NBA, sin tiempo extra? | 48 | 40 | 60 | 45
+1 | No | Deportes | ¿A qué futbolista mexicano se le conoce como «Chicharito»? | Javier Hernández | Andrés Guardado | Carlos Vela | Raúl Jiménez
+2 | No | Deportes | ¿Qué país ganó el primer Mundial femenil de futbol, en 1991? | Estados Unidos | Noruega | Alemania | China
+1 | No | Juegos y juguetes | ¿En qué videojuego hay bloques y enemigos llamados creepers? | Minecraft | Roblox | Fortnite | Terraria
+1 | Sí | Juegos y juguetes | ¿Qué Pokémon es el número 1 de la Pokédex? | Bulbasaur | Pikachu | Charmander | Mew
+1 | No | Juegos y juguetes | ¿Qué consola lanzó Nintendo en 2017? | Nintendo Switch | Wii U | GameCube | Nintendo 64
+1 | Sí | Marcas y tecnología | ¿De qué país es la marca Samsung? | Corea del Sur | Japón | China | Taiwán
+1 | Sí | Marcas y tecnología | ¿De qué país es IKEA? | Suecia | Dinamarca | Noruega | Finlandia
+2 | Sí | Marcas y tecnología | ¿De qué país es la marca Nokia? | Finlandia | Suecia | Japón | Dinamarca
+1 | No | Marcas y tecnología | ¿De qué país es la empresa Bimbo? | México | España | Estados Unidos | Argentina
+1 | Sí | Comida y bebida | ¿De qué se prepara el tepache? | Cáscara de piña | Maíz | Agave | Caña de azúcar
+1 | Sí | Comida y bebida | ¿De qué planta se obtiene el pulque? | Maguey | Agave azul | Maíz | Caña de azúcar
+1 | No | Comida y bebida | ¿Qué es el huitlacoche? | Un hongo del maíz | Una flor | Un insecto | Una semilla
+2 | Sí | Comida y bebida | ¿Qué son los escamoles? | Larvas de hormiga | Huevos de pescado | Chapulines | Gusanos de maguey
+1 | No | Comida y bebida | ¿De qué estado son típicos los chiles en nogada? | Puebla | Oaxaca | Querétaro | Michoacán
+1 | No | México cotidiano | ¿Qué se come tradicionalmente el 2 de febrero, Día de la Candelaria? | Tamales | Rosca | Pozole | Buñuelos
+1 | Sí | México cotidiano | ¿Quién invita los tamales el Día de la Candelaria? | A quien le salió el muñeco en la rosca | El anfitrión de la casa | El más joven de la familia | El padrino del Niño Dios
+1 | No | Cine | ¿De qué color es el sable de luz de Darth Vader? | Rojo | Azul | Verde
+1 | No | Cine | ¿Qué le pasa a Jack al final de «Titanic»? | Muere en el agua helada | Sobrevive | Nunca sube al barco
+1 | Sí | Música | ¿Cuántas cuerdas tiene un bajo eléctrico estándar? | 4 | 6 | 5
+1 | No | Música | ¿Qué instrumento tocaba Ringo Starr en The Beatles? | Batería | Bajo | Guitarra
+1 | Sí | Deportes | ¿Cuántos puntos vale un touchdown? | 6 | 7 | 3
+2 | No | Deportes | En el tenis, ¿qué significa «love» en el marcador? | Cero | Empate | Ventaja
+1 | No | Deportes | ¿En qué deporte se usa un disco llamado «puck»? | Hockey sobre hielo | Curling | Polo
+1 | No | Televisión | ¿Cómo se llama la ciudad submarina de «Bob Esponja»? | Fondo de Bikini | Atlántida | Arrecife Coral
+1 | Sí | Televisión | ¿Qué raza de perro es Scooby-Doo? | Gran danés | Labrador | Bulldog
+1 | Sí | Juegos y juguetes | ¿Qué animal es Sonic? | Erizo | Zorro | Armadillo
+1 | Sí | Juegos y juguetes | ¿Cómo se llama la princesa que rescata Mario? | Peach | Zelda | Daisy
+2 | Sí | Juegos y juguetes | ¿Cuántas fichas tiene un dominó doble seis? | 28 | 36 | 24
+1 | Sí | Juegos y juguetes | ¿Cuántas cartas tiene una baraja inglesa sin comodines? | 52 | 54 | 48
+2 | Sí | Juegos y juguetes | ¿Cuánto suman siempre las caras opuestas de un dado? | 7 | 6 | 12
+2 | Sí | Cine | ¿Qué película ganó el Óscar a Mejor Película en 2017? | «Moonlight» | «La La Land»
+2 | Sí | Farándula | ¿Quién es mayor? | Jennifer Lopez | Shakira
+3 | Sí | Cine | ¿Qué se estrenó primero en cines? | «Shrek» | «Harry Potter y la piedra filosofal»
+1 | No | Televisión | ¿Qué serie empezó primero? | «Los Simpson» | «Friends»
+2 | No | Televisión | ¿Qué serie tuvo más temporadas? | «Juego de tronos» | «Breaking Bad»
+1 | No | Deportes | ¿Quién ha ganado más Balones de Oro? | Lionel Messi | Cristiano Ronaldo
+3 | Sí | Marcas y tecnología | ¿Qué apareció primero? | Spotify | Instagram
+3 | Sí | Música | ¿Qué banda se formó primero? | The Beatles | The Rolling Stones
+2 | No | Marcas y tecnología | ¿Qué marca es más antigua? | Coca-Cola | Pepsi
+3 | Sí | Marcas y tecnología | ¿Qué empresa se fundó primero? | Microsoft | Apple
+3 | Sí | Juegos y juguetes | ¿Qué videojuego salió primero? | Tetris | Super Mario Bros.
+2 | Sí | Comida y bebida | Botánicamente, ¿qué es el aguacate? | Una fruta | Una verdura
+3 | Sí | Cine | ¿Cuántos Óscar ganó «El Señor de los Anillos: El retorno del rey»? | 11 | 9 | 13
+2 | Sí | Cine | ¿Qué película ganó el primer Óscar a Mejor Película Animada? | Shrek | Toy Story | Monsters, Inc.
+2 | Sí | Música | ¿Dónde nació Freddie Mercury? | Zanzíbar | Reino Unido | India
+2 | Sí | Música | ¿De qué país es Celine Dion? | Canadá | Francia | Bélgica
+1 | Sí | Música | ¿De qué país era Bob Marley? | Jamaica | Estados Unidos | Haití
+2 | Sí | Deportes | ¿En qué país se inventó el voleibol? | Estados Unidos | Brasil | Italia
+2 | Sí | Deportes | ¿En qué país se inventó el basquetbol? | Estados Unidos | Canadá | Reino Unido
+2 | Sí | Deportes | ¿Cuántos Mundiales de futbol varonil ha ganado Inglaterra? | 1 | 0 | 2
+2 | No | Deportes | ¿En qué ciudad fueron los Juegos Olímpicos de 1992? | Barcelona | Atlanta | Seúl
+1 | No | Televisión | ¿Cuántos amigos protagonistas hay en «Friends»? | 6 | 5 | 4
+1 | Sí | Televisión | En «Breaking Bad», ¿qué alias usa Walter White? | Heisenberg | Saul | El Profesor
+1 | No | Televisión | En «La casa de papel», ¿cómo se hace llamar el líder de la banda? | El Profesor | Berlín | Tokio
+2 | Sí | Reality shows | ¿En qué país nació el formato «Tu cara me suena»? | España | Reino Unido | México
+2 | No | Reality shows | ¿En qué país surgió «Operación Triunfo»? | España | Argentina | Italia
+1 | No | Reality shows | En «Big Brother», ¿para qué son las nominaciones? | Para proponer a quién expulsar | Para elegir al ganador | Para repartir premios
+2 | Sí | Juegos y juguetes | ¿Cuántas casillas tiene el tablero de Monopoly? | 40 | 36 | 50
+1 | No | Juegos y juguetes | En el ajedrez, ¿cuántos peones tiene cada jugador al empezar? | 8 | 6 | 10
+1 | Sí | Comida y bebida | ¿De dónde es originario el cacao? | México y Centroamérica | Suiza | Bélgica
+1 | No | Comida y bebida | ¿Qué país produce más aguacate en el mundo? | México | Perú | Colombia
+3 | Sí | Comida y bebida | ¿En qué país se inventó la pizza hawaiana? | Canadá | Estados Unidos | Italia
+2 | Sí | Comida y bebida | ¿En qué ciudad se inventó la ensalada César? | Tijuana | Roma | Nueva York
+2 | No | Comida y bebida | ¿Qué es el nixtamal? | Maíz cocido con cal | Una salsa de chile | Un dulce de leche
+3 | Sí | Marcas y tecnología | ¿A qué se dedicaba Nokia cuando se fundó? | A fabricar papel | A fabricar teléfonos | A fabricar autos
+2 | Sí | Marcas y tecnología | ¿A qué se dedicaba Nintendo cuando se fundó? | A fabricar naipes | A hacer videojuegos | A fabricar juguetes de madera`;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let ac=null;
+function beep(f,d,type){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+let tt;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2600)}
+
+const S=window.MD={cfg:null,rounds:[],r:0,money:0,q:null,ans:[],place:[],phase:'',end:0,timer:null,log:[],opened:[],clockStart:0,used:0};
+const layout=n=>n==7?[4,4,4,3,3,3,2]:[4,4,4,4,3,3,3,2];
+function parse(txt){return txt.split('\n').map(l=>l.split('|').map(s=>s.trim())).map(p=>{let lv=2,cap=false;if(/^[123]$/.test(p[0]||'')&&/^(s[ií]|no)$/i.test(p[1]||'')){lv=+p[0];cap=/^s/i.test(p[1]);p=p.slice(2)}return {p,lv,cap}}).filter(o=>o.p.length>=4&&o.p.length<=6&&o.p.every(x=>x)).map(({p,lv,cap})=>({cat:p[0],q:p[1],a:p.slice(2),lv,cap}))}
+const LV=['','Fácil','Media','Difícil'];
+const IMGQ=(()=>{
+  const W=300,H=200,frame=`<rect x=".5" y=".5" width="${W-1}" height="${H-1}" fill="none" stroke="#8a97ab"/>`;
+  const svg=(inner,w=W,h=H)=>`<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Imagen de la pregunta">${inner}</svg>`;
+  const hs=(cols,wts)=>{wts=wts||cols.map(()=>1);const t=wts.reduce((a,b)=>a+b,0);let y=0;return svg(cols.map((c,i)=>{const hh=H*wts[i]/t,r=`<rect x="0" y="${y}" width="${W}" height="${hh+.5}" fill="${c}"/>`;y+=hh;return r}).join('')+frame)};
+  const vs=cols=>svg(cols.map((c,i)=>`<rect x="${W/cols.length*i}" y="0" width="${W/cols.length+.5}" height="${H}" fill="${c}"/>`).join('')+frame);
+  const nordic=(bg,cr)=>svg(`<rect width="${W}" height="${H}" fill="${bg}"/><rect x="84" y="0" width="34" height="${H}" fill="${cr}"/><rect x="0" y="83" width="${W}" height="34" fill="${cr}"/>`+frame);
+  const star=(cx,cy,r)=>{let p='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.38:r;p+=`${(cx+rr*Math.cos(a)).toFixed(1)},${(cy+rr*Math.sin(a)).toFixed(1)} `}return `<polygon points="${p}" fill="#fff"/>`};
+  const F='Banderas',V='Reto visual',Q='¿De qué país es esta bandera?';
+  const q=(lv,cap,cat,img,text,a)=>({lv,cap,cat,q:text,a,img});
+  const base=[
+    q(1,false,F,vs(['#002395','#fff','#ED2939']),Q,['Francia','Países Bajos','Italia','Rusia']),
+    q(1,false,F,hs(['#000','#DD0000','#FFCE00']),Q,['Alemania','Bélgica','Colombia','Uganda']),
+    q(1,false,F,hs(['#0057B7','#FFD700']),Q,['Ucrania','Suecia','Kazajistán','Rumanía']),
+    q(1,false,F,svg(`<rect width="300" height="200" fill="#fff"/><circle cx="150" cy="100" r="60" fill="#BC002D"/>`+frame),Q,['Japón','China','Corea del Sur','Bangladesh']),
+    q(1,false,F,hs(['#FCD116','#003893','#CE1126'],[2,1,1]),Q,['Colombia','Venezuela','Bolivia','Lituania']),
+    q(1,false,F,svg(`<rect width="200" height="200" fill="#DA291C"/><rect x="85" y="40" width="30" height="120" fill="#fff"/><rect x="40" y="85" width="120" height="30" fill="#fff"/>`,200,200),Q,['Suiza','Dinamarca','Austria','Noruega']),
+    q(1,true,F,vs(['#169B62','#fff','#FF883E']),Q,['Irlanda','Costa de Marfil','Italia','Nigeria']),
+    q(2,true,F,vs(['#F77F00','#fff','#009E60']),Q,['Costa de Marfil','Irlanda','India','Níger']),
+    q(2,false,F,vs(['#009246','#fff','#CE2B37']),Q,['Italia','México','Hungría','Irlanda']),
+    q(2,true,F,hs(['#fff','#DC143C']),Q,['Polonia','Indonesia','Mónaco','Austria']),
+    q(2,true,F,svg(`<rect width="300" height="200" fill="#006A4E"/><circle cx="135" cy="100" r="60" fill="#F42A41"/>`+frame),Q,['Bangladesh','Japón','Palaos','Laos']),
+    q(2,true,F,vs(['#000','#FDDA24','#EF3340']),Q,['Bélgica','Alemania','Rumanía','Uganda']),
+    q(2,false,F,nordic('#C8102E','#fff'),Q,['Dinamarca','Suiza','Noruega','Suecia']),
+    q(2,false,F,nordic('#fff','#003580'),Q,['Finlandia','Suecia','Islandia','Grecia']),
+    q(2,false,F,hs(['#ED2939','#fff','#ED2939']),Q,['Austria','Perú','Polonia','Canadá']),
+    q(2,true,F,vs(['#D91023','#fff','#D91023']),Q,['Perú','Austria','Canadá','Chile']),
+    q(2,true,F,hs(['#AE1C28','#fff','#21468B']),Q,['Países Bajos','Rusia','Francia','Croacia']),
+    q(2,true,F,hs(['#fff','#0039A6','#D52B1E']),Q,['Rusia','Países Bajos','Francia','Serbia']),
+    q(2,false,F,vs(['#008751','#fff','#008751']),Q,['Nigeria','Irlanda','Pakistán','Brasil']),
+    q(2,true,F,svg(`<rect width="300" height="100" fill="#fff"/><rect y="100" width="300" height="100" fill="#D52B1E"/><rect width="100" height="100" fill="#0039A6"/>`+star(50,50,30)+frame),Q,['Chile','Texas','Cuba','Puerto Rico']),
+    q(3,false,F,hs(['#0072CE','#000','#fff']),Q,['Estonia','Letonia','Lituania','Finlandia']),
+    q(3,false,F,hs(['#FDB913','#006A44','#C1272D']),Q,['Lituania','Bolivia','Ghana','Etiopía']),
+    q(3,true,F,hs(['#A51931','#F4F5F8','#2D2A4A','#F4F5F8','#A51931'],[1,1,2,1,1]),Q,['Tailandia','Costa Rica','Laos','Camboya']),
+    q(3,true,F,hs(['#002B7F','#fff','#CE1126','#fff','#002B7F'],[1,1,2,1,1]),Q,['Costa Rica','Tailandia','Panamá','Cuba']),
+    q(2,true,F,hs(['#fff','#DC143C']),Q,['Polonia','Indonesia']),
+    q(3,true,F,hs(['#A51931','#F4F5F8','#2D2A4A','#F4F5F8','#A51931'],[1,1,2,1,1]),Q,['Tailandia','Costa Rica']),
+    q(2,true,V,svg(`<rect width="300" height="300" fill="#fff"/>`+[0,1,2,3].map(i=>`<line x1="${30+i*80}" y1="30" x2="${30+i*80}" y2="270" stroke="#0b1626" stroke-width="5"/><line x1="30" y1="${30+i*80}" x2="270" y2="${30+i*80}" stroke="#0b1626" stroke-width="5"/>`).join(''),300,300),'¿Cuántos cuadrados hay en total en esta figura?',['14','9','10','13']),
+    q(3,true,V,svg(`<rect width="300" height="270" fill="#fff"/><g stroke="#0b1626" stroke-width="4" fill="none" stroke-linejoin="round"><polygon points="150,15 10,255 290,255"/><line x1="150" y1="15" x2="103.3" y2="255"/><line x1="150" y1="15" x2="196.7" y2="255"/><line x1="80" y1="135" x2="220" y2="135"/></g>`,300,270),'¿Cuántos triángulos hay en esta figura?',['12','6','9']),
+    q(2,true,V,svg(`<rect width="300" height="200" fill="#fff"/><g stroke="#0b1626" stroke-width="4" fill="none"><rect x="20" y="20" width="260" height="160"/><line x1="20" y1="20" x2="280" y2="180"/><line x1="280" y1="20" x2="20" y2="180"/></g>`),'¿Cuántos triángulos hay en esta figura?',['8','4','6']),
+    q(2,true,V,svg(`<rect width="300" height="200" fill="#fff"/><g stroke="#0b1626" stroke-width="5" fill="none" stroke-linecap="round"><line x1="70" y1="60" x2="230" y2="60"/><polyline points="45,35 70,60 45,85"/><polyline points="255,35 230,60 255,85"/><line x1="70" y1="145" x2="230" y2="145"/><polyline points="95,120 70,145 95,170"/><polyline points="205,120 230,145 205,170"/></g>`),'¿Cuál de las dos líneas horizontales es más larga?',['Miden lo mismo','La de arriba','La de abajo']),
+    q(2,true,V,svg(`<rect width="300" height="200" fill="#fff"/><circle cx="80" cy="100" r="20" fill="#F28C28"/>`+[0,1,2,3,4,5].map(i=>{const a=i*Math.PI/3;return `<circle cx="${(80+58*Math.cos(a)).toFixed(1)}" cy="${(100+58*Math.sin(a)).toFixed(1)}" r="30" fill="#9aa6b8"/>`}).join('')+`<circle cx="225" cy="100" r="20" fill="#F28C28"/>`+[0,1,2,3,4,5,6,7].map(i=>{const a=i*Math.PI/4;return `<circle cx="${(225+32*Math.cos(a)).toFixed(1)}" cy="${(100+32*Math.sin(a)).toFixed(1)}" r="7" fill="#9aa6b8"/>`}).join('')),'¿Cuál de los dos círculos naranjas es más grande?',['Son iguales','El de la izquierda','El de la derecha']),
+    q(1,true,V,svg(`<rect width="300" height="200" fill="#fff"/><text x="150" y="125" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="72" font-weight="700" fill="#D62828">AZUL</text>`),'¿De qué color está escrita esta palabra?',['Rojo','Azul','Verde']),
+    q(1,true,V,svg(`<rect width="300" height="200" fill="#fff"/><text x="150" y="125" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="68" font-weight="700" fill="#1D7A3A">AMARILLO</text>`.replace('font-size="68"','font-size="54"')),'¿De qué color está escrita esta palabra?',['Verde','Amarillo','Azul','Rojo'])
+  ];
+  // ---------- más banderas ----------
+  const ex=[];
+  const U=(arr,k,pool)=>{const o=[];for(const x of arr.map(String))if(!o.includes(x))o.push(x);for(const x of (pool||[]).map(String)){if(o.length>=k)break;if(!o.includes(x))o.push(x)}return o.slice(0,k)};
+  const fl=(lv,cap,img,ans)=>ex.push(q(lv,cap,F,img,Q,ans));
+  fl(2,false,hs(['#D90012','#0033A0','#F2A800']),['Armenia','Colombia','Lituania','Rumanía']);
+  fl(2,true,hs(['#D52B1E','#F9E300','#007934']),['Bolivia','Lituania','Ghana','Etiopía']);
+  fl(3,false,hs(['#009E60','#FCD116','#3A75C4']),['Gabón','Sierra Leona','Lituania','Ruanda']);
+  fl(2,true,hs(['#CE2939','#fff','#477050']),['Hungría','Italia','Irlanda','Bulgaria']);
+  fl(2,false,hs(['#CE1126','#fff','#000']),['Yemen','Egipto','Alemania','Austria']);
+  fl(3,false,hs(['#1EB53A','#fff','#0072C6']),['Sierra Leona','Gabón','Nigeria','Argentina']);
+  fl(2,true,vs(['#14B53A','#FCD116','#CE1126']),['Malí','Guinea','Senegal','Camerún']);
+  fl(2,true,vs(['#CE1126','#FCD116','#009460']),['Guinea','Malí','Bolivia','Etiopía']);
+  fl(2,false,hs(['#fff','#00966E','#D62612']),['Bulgaria','Hungría','Italia','México']);
+  fl(3,true,hs(['#9E3039','#fff','#9E3039'],[2,1,2]),['Letonia','Austria','Polonia','Perú']);
+  fl(2,false,nordic('#006AA7','#FECC00'),['Suecia','Finlandia','Noruega','Islandia']);
+  fl(2,true,svg(`<rect width="300" height="200" fill="#BA0C2F"/><rect x="74" width="54" height="200" fill="#fff"/><rect y="73" width="300" height="54" fill="#fff"/><rect x="87" width="28" height="200" fill="#00205B"/><rect y="86" width="300" height="28" fill="#00205B"/>`+frame),['Noruega','Islandia','Dinamarca','Reino Unido']);
+  fl(3,true,svg(`<rect width="300" height="200" fill="#02529C"/><rect x="74" width="54" height="200" fill="#fff"/><rect y="73" width="300" height="54" fill="#fff"/><rect x="87" width="28" height="200" fill="#DC1E35"/><rect y="86" width="300" height="28" fill="#DC1E35"/>`+frame),['Islandia','Noruega','Finlandia','Suecia']);
+  fl(2,false,svg(`<rect width="300" height="200" fill="#fff"/><rect x="128" width="44" height="200" fill="#CE1124"/><rect y="78" width="300" height="44" fill="#CE1124"/>`+frame),['Inglaterra','Suiza','Dinamarca','Georgia']);
+  fl(2,true,svg(`<rect width="300" height="200" fill="#005EB8"/><g stroke="#fff" stroke-width="34"><line x1="0" y1="0" x2="300" y2="200"/><line x1="300" y1="0" x2="0" y2="200"/></g>`+frame),['Escocia','Inglaterra','Irlanda del Norte','Gales']);
+  fl(2,false,svg(`<rect width="300" height="200" fill="#009B3A"/><polygon points="0,0 150,100 0,200" fill="#000"/><polygon points="300,0 150,100 300,200" fill="#000"/><g stroke="#FED100" stroke-width="30"><line x1="0" y1="0" x2="300" y2="200"/><line x1="300" y1="0" x2="0" y2="200"/></g>`+frame),['Jamaica','Escocia','Sudáfrica','Tanzania']);
+  fl(2,true,svg(`<rect width="300" height="100" fill="#fff"/><rect y="100" width="300" height="100" fill="#D7141A"/><polygon points="0,0 150,100 0,200" fill="#11457E"/>`+frame),['República Checa','Filipinas','Eslovaquia','Polonia']);
+  const cubaish=(stripe,tri)=>svg([0,1,2,3,4].map(i=>`<rect y="${i*40}" width="300" height="40.5" fill="${i%2?'#fff':stripe}"/>`).join('')+`<polygon points="0,0 173,100 0,200" fill="${tri}"/>`+star(58,100,24)+frame);
+  fl(2,true,cubaish('#002A8F','#CF142B'),['Cuba','Puerto Rico','Chile','Panamá']);
+  fl(2,true,cubaish('#ED0000','#0050F0'),['Puerto Rico','Cuba','Texas','República Dominicana']);
+  fl(3,true,svg(`<rect width="300" height="100" fill="#fff"/><rect y="100" width="300" height="100" fill="#BF0A30"/><rect width="100" height="200" fill="#002868"/>`+star(50,100,30)+frame),['Texas','Chile','Cuba','Puerto Rico']);
+  fl(2,false,svg(`<rect width="300" height="200" fill="#fff"/><rect x="150" width="150" height="100" fill="#DA121A"/><rect y="100" width="150" height="100" fill="#072357"/>`+star(75,50,24).replace('#fff','#072357')+star(225,150,24).replace('#fff','#DA121A')+frame),['Panamá','Chile','Cuba','Costa Rica']);
+  fl(3,false,svg([0,1,2,3,4,5,6,7,8].map(i=>`<rect y="${i*200/9}" width="300" height="${200/9+.5}" fill="${i%2?'#fff':'#0D5EAF'}"/>`).join('')+`<rect width="111" height="111" fill="#0D5EAF"/><rect x="44.4" width="22.2" height="111" fill="#fff"/><rect y="44.4" width="111" height="22.2" fill="#fff"/>`+frame),['Grecia','Uruguay','Israel','Finlandia']);
+  fl(3,false,svg(`<rect width="300" height="200" fill="#CE1126"/><rect y="50" width="300" height="100" fill="#002868"/><circle cx="150" cy="100" r="40" fill="#fff"/>`+frame),['Laos','Tailandia','Camboya','Vietnam']);
+  fl(3,true,svg(`<rect width="300" height="200" fill="#0099FF"/><circle cx="135" cy="100" r="58" fill="#FFDE00"/>`+frame),['Palaos','Japón','Bangladés','Kazajistán']);
+  fl(2,true,hs(['#fff','#DC143C']),['Polonia','Indonesia','Mónaco']);
+  fl(2,true,vs(['#169B62','#fff','#FF883E']),['Irlanda','Costa de Marfil','Italia']);
+  fl(2,true,vs(['#F77F00','#fff','#009E60']),['Costa de Marfil','Irlanda']);
+  fl(2,true,cubaish('#002A8F','#CF142B'),['Cuba','Puerto Rico']);
+  fl(2,true,hs(['#AE1C28','#fff','#21468B']),['Países Bajos','Rusia']);
+  fl(2,true,vs(['#000','#FDDA24','#EF3340']),['Bélgica','Alemania']);
+  fl(2,true,svg(`<rect width="300" height="200" fill="#006A4E"/><circle cx="135" cy="100" r="60" fill="#F42A41"/>`+frame),['Bangladés','Japón']);
+  fl(2,true,vs(['#14B53A','#FCD116','#CE1126']),['Malí','Guinea','Senegal']);
+  fl(2,true,svg(`<rect width="300" height="200" fill="#C8102E"/><rect x="84" width="34" height="200" fill="#fff"/><rect y="83" width="300" height="34" fill="#fff"/>`+frame),['Dinamarca','Suiza','Noruega']);
+  // ---------- relojes ----------
+  const clock=(h,m,mirror)=>{const hA=((h%12)+m/60)*30*(mirror?-1:1),mA=m*6*(mirror?-1:1);const P=(a,r)=>[(150+r*Math.sin(a*Math.PI/180)).toFixed(1),(150-r*Math.cos(a*Math.PI/180)).toFixed(1)];
+    let t='';for(let i=0;i<60;i++){const a=i*6,big=i%5===0,[x1,y1]=P(a,128),[x2,y2]=P(a,big?110:120);t+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#0b1626" stroke-width="${big?5:2}"/>`}
+    const [hx,hy]=P(hA,70),[mx,my]=P(mA,105);
+    return svg(`<rect width="300" height="300" fill="#fff"/><circle cx="150" cy="150" r="135" fill="#fff" stroke="#0b1626" stroke-width="6"/>${t}<line x1="150" y1="150" x2="${hx}" y2="${hy}" stroke="#0b1626" stroke-width="10" stroke-linecap="round"/><line x1="150" y1="150" x2="${mx}" y2="${my}" stroke="#D62828" stroke-width="5" stroke-linecap="round"/><circle cx="150" cy="150" r="8" fill="#0b1626"/>`,300,300)};
+  const hm=(h,m)=>`${h}:${String(m).padStart(2,'0')}`;
+  [[3,0],[9,30],[4,45],[7,20],[10,10],[2,50],[6,15],[11,40],[8,5],[1,35]].forEach(([h,m],i)=>{
+    const swapH=Math.round(m/5)||12,swapM=(h%12)*5;
+    const d=[hm(swapH,swapM),hm(h===12?1:h+1,m),hm(h===1?12:h-1,m)].filter(x=>x!==hm(h,m));
+    ex.push(q(m===0||m===30?1:2,false,V,clock(h,m),'¿Qué hora marca este reloj? (la manecilla corta es la de las horas)',[hm(h,m)].concat([...new Set(d)]).slice(0,i%2?4:3)))});
+  [[2,30],[4,0],[10,15],[1,50],[8,40]].forEach(([h,m])=>{
+    let tm=(12*60-((h%12)*60+m))%(12*60);const rh=Math.floor(tm/60)||12,rm=tm%60;
+    ex.push(q(3,true,V,clock(h,m,true),'Este reloj se ve reflejado en un espejo. ¿Qué hora es en realidad?',[hm(h,m),hm(rh,rm),hm(h===12?1:h+1,m)]))});
+  // ---------- dados ----------
+  const PIPS={1:[[1,1]],2:[[0,0],[2,2]],3:[[0,0],[1,1],[2,2]],4:[[0,0],[2,0],[0,2],[2,2]],5:[[0,0],[2,0],[1,1],[0,2],[2,2]],6:[[0,0],[0,1],[0,2],[2,0],[2,1],[2,2]]};
+  const die=(n,x,y)=>`<rect x="${x}" y="${y}" width="80" height="80" rx="12" fill="#fff" stroke="#0b1626" stroke-width="4"/>`+PIPS[n].map(([c,r])=>`<circle cx="${x+18+c*22}" cy="${y+18+r*22}" r="7" fill="#0b1626"/>`).join('');
+  [[3,5],[6,4],[2,6,5],[1,4,6],[5,5,3]].forEach(ds=>{const s=ds.reduce((a,b)=>a+b,0),w=ds.length*100+20;
+    ex.push(q(1,false,V,svg(`<rect width="${w}" height="120" fill="#fff"/>`+ds.map((n,i)=>die(n,20+i*100,20)).join(''),w,120),'¿Cuántos puntos suman estos dados?',[s,s+1,s-1,s+2].map(String).slice(0,ds.length===2?3:4)))});
+  [2,3,6,1].forEach(n=>{ex.push(q(2,true,V,svg(`<rect width="120" height="120" fill="#fff"/>`+die(n,20,20),120,120),'En un dado normal, ¿cuántos puntos tiene la cara de abajo si arriba se ve esta?',U([7-n,n],3,[1,2,3,4,5,6])))});
+  // ---------- figuras ----------
+  const poly=n=>svg(`<rect width="300" height="300" fill="#fff"/><polygon points="${Array.from({length:n},(_,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;return `${(150+120*Math.cos(a)).toFixed(1)},${(150+120*Math.sin(a)).toFixed(1)}`}).join(' ')}" fill="#4cc3ff" stroke="#0b1626" stroke-width="5"/>`,300,300);
+  [5,6,7,8,9,10,11].forEach(n=>ex.push(q(n<=6?1:n<=8?2:3,n>8,V,poly(n),'¿Cuántos lados tiene esta figura?',[n,n-1,n+1,n+2].map(String).slice(0,n%2?3:4))));
+  const grid=(c,r)=>{let t='';const s=Math.min(240/c,240/r),ox=(300-s*c)/2,oy=(300-s*r)/2;for(let i=0;i<=c;i++)t+=`<line x1="${ox+i*s}" y1="${oy}" x2="${ox+i*s}" y2="${oy+r*s}" stroke="#0b1626" stroke-width="5"/>`;for(let j=0;j<=r;j++)t+=`<line x1="${ox}" y1="${oy+j*s}" x2="${ox+c*s}" y2="${oy+j*s}" stroke="#0b1626" stroke-width="5"/>`;return svg(`<rect width="300" height="300" fill="#fff"/>`+t,300,300)};
+  const sq=(c,r)=>{let t=0;for(let k=1;k<=Math.min(c,r);k++)t+=(c-k+1)*(r-k+1);return t};
+  [[2,2],[4,4],[2,3],[3,4]].forEach(([c,r])=>{const n=sq(c,r);ex.push(q(c*r>6?3:2,true,V,grid(c,r),'¿Cuántos cuadrados hay en total en esta figura?',U([n,c*r,n-1,n+2],4,[n+1,n+3])))});
+  [3,4,5].forEach(c=>{const n=c*(c+1)/2;ex.push(q(c>3?3:2,true,V,grid(c,1),'¿Cuántos rectángulos hay en esta figura? (los cuadrados también cuentan)',[n,c,n-2].map(String)))});
+  const tri=(s,h)=>{const top=[150,15],L=[10,255],Rr=[290,255];let t=`<polygon points="150,15 10,255 290,255"/>`;for(let i=1;i<s;i++)t+=`<line x1="150" y1="15" x2="${(10+280*i/s).toFixed(1)}" y2="255"/>`;
+    for(let j=1;j<=h;j++){const y=15+240*j/(h+1),hw=140*(y-15)/240;t+=`<line x1="${(150-hw).toFixed(1)}" y1="${y.toFixed(1)}" x2="${(150+hw).toFixed(1)}" y2="${y.toFixed(1)}"/>`}
+    return svg(`<rect width="300" height="270" fill="#fff"/><g stroke="#0b1626" stroke-width="4" fill="none" stroke-linejoin="round">${t}</g>`,300,270)};
+  [[2,0],[2,1],[3,0],[4,0],[4,1],[3,2]].forEach(([s,h])=>{const n=(h+1)*(s+1)*s/2;ex.push(q(n>8?3:2,true,V,tri(s,h),'¿Cuántos triángulos hay en esta figura?',[n,s*(h+1),n-2,n+3].map(String).filter((v,i,a)=>a.indexOf(v)===i).slice(0,n>8?4:3)))});
+  // ---------- ilusiones ----------
+  const ml=(top,bot)=>svg(`<rect width="300" height="200" fill="#fff"/><g stroke="#0b1626" stroke-width="5" fill="none" stroke-linecap="round"><line x1="${150-top/2}" y1="60" x2="${150+top/2}" y2="60"/><polyline points="${150-top/2-25},35 ${150-top/2},60 ${150-top/2-25},85"/><polyline points="${150+top/2+25},35 ${150+top/2},60 ${150+top/2+25},85"/><line x1="${150-bot/2}" y1="145" x2="${150+bot/2}" y2="145"/><polyline points="${150-bot/2+25},120 ${150-bot/2},145 ${150-bot/2+25},170"/><polyline points="${150+bot/2-25},120 ${150+bot/2},145 ${150+bot/2-25},170"/></g>`);
+  ex.push(q(3,true,V,ml(150,190),'¿Cuál de las dos líneas horizontales es más larga?',['La de abajo','Miden lo mismo','La de arriba']));
+  ex.push(q(2,true,V,ml(140,140),'Fíjate bien: ¿cuál línea horizontal es más larga?',['Miden lo mismo','La de arriba','La de abajo']));
+  const eb=(r1,r2)=>svg(`<rect width="300" height="200" fill="#fff"/><circle cx="80" cy="100" r="${r1}" fill="#F28C28"/>`+[0,1,2,3,4,5].map(i=>{const a=i*Math.PI/3;return `<circle cx="${(80+58*Math.cos(a)).toFixed(1)}" cy="${(100+58*Math.sin(a)).toFixed(1)}" r="30" fill="#9aa6b8"/>`}).join('')+`<circle cx="225" cy="100" r="${r2}" fill="#F28C28"/>`+[0,1,2,3,4,5,6,7].map(i=>{const a=i*Math.PI/4;return `<circle cx="${(225+32*Math.cos(a)).toFixed(1)}" cy="${(100+32*Math.sin(a)).toFixed(1)}" r="7" fill="#9aa6b8"/>`}).join(''));
+  ex.push(q(3,true,V,eb(23,19),'¿Cuál de los dos círculos naranjas es más grande?',['El de la izquierda','Son iguales','El de la derecha']));
+  // ---------- palabras de colores ----------
+  const word=(w,c)=>svg(`<rect width="300" height="200" fill="#fff"/><text x="150" y="122" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="${w.length>6?48:64}" font-weight="700" fill="${c}">${w}</text>`);
+  [['ROJO','#1D4ED8','Azul','Rojo'],['VERDE','#D62828','Rojo','Verde'],['NEGRO','#D4A000','Amarillo','Negro'],['AZUL','#1D7A3A','Verde','Azul'],['MORADO','#F28C28','Naranja','Morado'],['NARANJA','#7B2CBF','Morado','Naranja'],['ROSA','#555','Gris','Rosa']].forEach(([w,c,ok,bad],i)=>{
+    ex.push(q(1,true,V,word(w,c),'¿De qué color está escrita esta palabra?',U([ok,bad,i%2?'Blanco':'Café'],i%3?3:4,['Rojo','Azul','Verde'])))});
+  // ---------- secuencias ----------
+  const shp={c:(x)=>`<circle cx="${x}" cy="60" r="24" fill="#4cc3ff" stroke="#0b1626" stroke-width="3"/>`,s:(x)=>`<rect x="${x-24}" y="36" width="48" height="48" fill="#F28C28" stroke="#0b1626" stroke-width="3"/>`,t:(x)=>`<polygon points="${x},34 ${x+27},84 ${x-27},84" fill="#33a46a" stroke="#0b1626" stroke-width="3"/>`,qm:(x)=>`<text x="${x}" y="76" text-anchor="middle" font-family="Arial" font-size="44" font-weight="700" fill="#0b1626">?</text>`};
+  const NAMES={c:'Círculo',s:'Cuadrado',t:'Triángulo'};
+  [['c','s','t','c','s','t'],['c','c','s','c','c','s'],['t','s','s','t','s','s'],['s','t','c','c','t','s']].forEach((seq,i)=>{
+    const ans=[['c','s','t','c','s','t','c'],['c','c','s','c','c','s','c'],['t','s','s','t','s','s','t'],['s','t','c','c','t','s','s']][i][6];
+    ex.push(q(i===3?3:2,i===3,V,svg(`<rect width="440" height="120" fill="#fff"/>`+seq.map((k,j)=>shp[k](35+j*62)).join('')+shp.qm(35+6*62),440,120),'¿Qué figura sigue en la secuencia?',[NAMES[ans]].concat(Object.values(NAMES).filter(n=>n!==NAMES[ans]))))});
+  // ---------- retos visuales más elaborados ----------
+  let seed=7;const rr=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  // contar un carácter entre otros muy parecidos
+  const confuse=(a,b,cols,rows,pa)=>{let n=0,t='';const cw=Math.min(44,400/cols),ch=34;for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const isA=rr()<pa;if(isA)n++;t+=`<text x="${20+c*cw+cw/2}" y="${34+r*ch}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="26" font-weight="700" fill="#0b1626">${isA?a:b}</text>`}
+    return {n,img:svg(`<rect width="${40+cols*cw}" height="${20+rows*ch}" fill="#fff"/>`+t,40+cols*cw,20+rows*ch)}};
+  [['6','9',9,5,.35],['b','d',9,5,.4],['p','q',9,5,.33],['O','Q',9,5,.3],['E','F',9,5,.38],['M','N',9,5,.36],['8','B',9,5,.4]].forEach(([a,b,c,r,p],i)=>{
+    const {n,img}=confuse(a,b,c,r,p);ex.push(q(3,true,V,img,`¿Cuántas «${a}» hay en esta imagen?`,U([n,n+1,n-1,n+2],i%2?4:3)))});
+  // sucesiones numéricas
+  const seqImg=arr=>svg(`<rect width="${arr.length*82+20}" height="110" fill="#fff"/>`+arr.map((v,i)=>`<rect x="${12+i*82}" y="20" width="72" height="70" rx="10" fill="${v==='?'?'#F28C28':'#e8eef6'}" stroke="#0b1626" stroke-width="3"/><text x="${48+i*82}" y="${String(v).length>4?66:70}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="${String(v).length>4?17:String(v).length>2?24:30}" font-weight="700" fill="#0b1626">${v}</text>`).join(''),arr.length*82+20,110);
+  [[[2,6,12,20,30],42,[40,36,44],2],[[3,5,9,17,33],65,[49,66,57],3],[[2,3,5,7,11,13],17,[15,19,16],2],[[1,2,6,24,120],720,[240,600,144],3],[[7,10,8,11,9,12],10,[13,15,8],3],
+   [[1,11,21,1211,111221],312211,[1112221,121121,222111],3],[[1,4,9,16,25,36],49,[45,48,64],2],[[100,50,52,26,28],14,[30,56,13],3],[[1,3,6,10,15],21,[20,25,18],2],[[0,1,1,2,3,5,8],13,[11,12,16],2]].forEach(([s,ans,d,lv],i)=>{
+    ex.push(q(lv,lv===3,V,seqImg(s.concat(['?'])),'¿Qué número sigue?',[ans].concat(d).slice(0,i%3===0?3:4).map(String)))});
+  // pilas de cubos (cuenta también los que no se ven)
+  const cubes=(set)=>{const n=Math.max(...set.map(c=>Math.max(c[0],c[1])))+1,s=Math.min(46,150/n),ox=210,oy=170-n*s*.5+ (Math.max(...set.map(c=>c[2]))+1)*s*.5;const P=(x,y,z)=>[ox+(x-y)*s*0.87,oy+(x+y)*s*0.5-z*s];
+    const arr=set.slice().sort((a,b)=>(a[0]+a[1])-(b[0]+b[1])||a[2]-b[2]);let t='';
+    for(const [x,y,z] of arr){const [ax,ay]=P(x,y,z+1),[bx,by]=P(x+1,y,z+1),[cx,cy]=P(x+1,y+1,z+1),[dx,dy]=P(x,y+1,z+1),[ex_,ey]=P(x+1,y,z),[fx,fy]=P(x+1,y+1,z),[gx,gy]=P(x,y+1,z);
+      t+=`<polygon points="${ax},${ay} ${bx},${by} ${cx},${cy} ${dx},${dy}" fill="#e8eef6" stroke="#0b1626" stroke-width="2"/><polygon points="${bx},${by} ${cx},${cy} ${fx},${fy} ${ex_},${ey}" fill="#4cc3ff" stroke="#0b1626" stroke-width="2"/><polygon points="${dx},${dy} ${cx},${cy} ${fx},${fy} ${gx},${gy}" fill="#1f6fa8" stroke="#0b1626" stroke-width="2"/>`}
+    return svg(`<rect width="420" height="300" fill="#fff"/>`+t,420,300)};
+  const pyramid=n=>{const o=[];for(let z=0;z<n;z++){const m=n-z;for(let x=0;x<m;x++)for(let y=0;y<m;y++)o.push([x,y,z])}return o};
+  [[3,14,[10,9,12]],[4,30,[20,16,25]]].forEach(([n,ans,d])=>ex.push(q(3,true,V,cubes(pyramid(n)),'¿Cuántos cubos hay en esta pirámide? (cuenta también los que no se ven)',[ans].concat(d).map(String))));
+  // ¿cuál es diferente?
+  const odd=(cols,rows,tc,tr,base,diff)=>{let t='';for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=52+c*46,y=44+r*46;t+=(r===tr&&c===tc?diff:base)(x,y)}return svg(`<rect width="${52+cols*46}" height="${44+rows*46}" fill="#fff"/>`+t+[...Array(cols)].map((_,c)=>`<text x="${52+c*46}" y="16" text-anchor="middle" font-family="Arial" font-size="12" fill="#555">${c+1}</text>`).join('')+[...Array(rows)].map((_,r)=>`<text x="8" y="${49+r*46}" font-family="Arial" font-size="14" font-weight="700" fill="#555">${String.fromCharCode(65+r)}</text>`).join(''),52+cols*46,44+rows*46)};
+  const cOpen=(rot)=>(x,y)=>`<path d="M ${x+13} ${y-8} A 15 15 0 1 0 ${x+13} ${y+8}" fill="none" stroke="#0b1626" stroke-width="4" transform="rotate(${rot} ${x} ${y})"/>`;
+  const clockI=(m)=>(x,y)=>`<circle cx="${x}" cy="${y}" r="16" fill="#fff" stroke="#0b1626" stroke-width="3"/><line x1="${x}" y1="${y}" x2="${x}" y2="${y-11}" stroke="#0b1626" stroke-width="3"/><line x1="${x}" y1="${y}" x2="${x+(m?9:-9)}" y2="${y}" stroke="#0b1626" stroke-width="3"/>`;
+  const pos=(c,r)=>`Fila ${String.fromCharCode(65+r)}, columna ${c+1}`;
+  [[8,5,5,3,cOpen(0),cOpen(8)],[8,5,2,1,clockI(1),clockI(0)],[8,5,6,4,(x,y)=>`<text x="${x}" y="${y+9}" text-anchor="middle" font-family="Arial" font-size="28" font-weight="700" fill="#0b1626">R</text>`,(x,y)=>`<text x="${x}" y="${y+9}" text-anchor="middle" font-family="Arial" font-size="28" font-weight="700" fill="#0b1626">P</text>`]].forEach(([c,r,tc,tr,bf,df],i)=>{
+    ex.push(q(3,true,V,odd(c,r,tc,tr,bf,df),'¿Dónde está la figura diferente a todas las demás?',U([pos(tc,tr),pos((tc+2)%c,tr),pos(tc,(tr+1)%r),pos((tc+5)%c,(tr+3)%r)],4)))});
+  // banderas casi idénticas lado a lado
+  const pair=(L,R)=>svg(`<rect width="420" height="200" fill="#fff"/><g transform="translate(10,30)">${L}</g><g transform="translate(220,30)">${R}</g><text x="105" y="196" text-anchor="middle" font-family="Arial" font-size="15" fill="#555">A</text><text x="315" y="196" text-anchor="middle" font-family="Arial" font-size="15" fill="#555">B</text>`,420,200);
+  const rectF=(w,h,cols,dir)=>cols.map((c,i)=>dir==='v'?`<rect x="${w/cols.length*i}" width="${w/cols.length+.5}" height="${h}" fill="${c}"/>`:`<rect y="${h/cols.length*i}" width="${w}" height="${h/cols.length+.5}" fill="${c}"/>`).join('')+`<rect x=".5" y=".5" width="${w-1}" height="${h-1}" fill="none" stroke="#8a97ab"/>`;
+  ex.push(q(3,true,F,pair(rectF(190,127,['#CE1126','#fff'],'h'),rectF(170,136,['#CE1126','#fff'],'h')),'Una es la bandera de Indonesia y la otra la de Mónaco. ¿Cuál es la de Mónaco?',['B, la más cuadrada','A, la más alargada','Son idénticas, no se distinguen']));
+  ex.push(q(2,true,F,pair(rectF(190,127,['#FF883E','#fff','#169B62'],'v'),rectF(190,95,['#169B62','#fff','#FF883E'],'v')),'Una es la bandera de Irlanda y la otra la de Costa de Marfil. ¿Cuál es la de Irlanda?',['B','A']));
+  ex.push(q(3,true,F,pair(rectF(190,127,['#AE1C28','#fff','#21468B'],'h'),rectF(200,120,['#EA141D','#fff','#51ADDA'],'h')),'Una es la bandera de Países Bajos y la otra la de Luxemburgo. ¿Cuál es la de Luxemburgo?',['B, la de azul más claro','A, la de azul más oscuro','Ninguna: Luxemburgo es roja y blanca']));
+  ex.push(q(2,true,F,pair(rectF(190,127,['#14B53A','#FCD116','#CE1126'],'v')+star(95,63,18).replace('#fff','#14B53A'),rectF(190,127,['#14B53A','#FCD116','#CE1126'],'v')),'Una es la bandera de Senegal y la otra la de Malí. ¿Cuál es la de Malí?',['B, la que no tiene estrella','A, la que tiene estrella']));
+  // ---------- quitar los retos demasiado fáciles y usar banderas parecidas ----------
+  const tooEasy=x=>/suman estos dados|cara de abajo/.test(x.q)||(/lados tiene/.test(x.q)&&+x.a[0]<9)||(/cuadrados hay/.test(x.q)&&+x.a[0]<14)||(/rectángulos hay/.test(x.q)&&+x.a[0]<10)||(/triángulos hay/.test(x.q)&&+x.a[0]<8)||(/hora marca/.test(x.q)&&/^(3:00|9:30|7:20|10:10)$/.test(x.a[0]))||(/figura sigue/.test(x.q)&&x.lv<3);
+  const LOOK={'Francia':['Países Bajos','Rusia','Croacia'],'Alemania':['Bélgica','Uganda','Yemen'],'Ucrania':['Suecia','Kazajistán','Palaos'],'Japón':['Bangladés','Palaos','Groenlandia'],
+    'Colombia':['Ecuador','Venezuela','Bolivia'],'Suiza':['Inglaterra','Dinamarca','Georgia'],'Italia':['México','Irlanda','Hungría'],'Austria':['Letonia','Líbano','Perú'],'Perú':['Canadá','Austria','Letonia'],
+    'Nigeria':['Pakistán','Irlanda','Costa de Marfil'],'Estonia':['Botsuana','Letonia','Finlandia'],'Yemen':['Egipto','Siria','Irak'],'Gabón':['Sierra Leona','Ruanda','Lituania'],'Bulgaria':['Hungría','Irán','Tayikistán'],
+    'Armenia':['Colombia','Venezuela','Rumanía'],'Sierra Leona':['Gabón','Argentina','Lituania'],'Hungría':['Italia','Bulgaria','Irán'],'Suecia':['Finlandia','Noruega','Islandia'],'Inglaterra':['Suiza','Georgia','Dinamarca'],
+    'Grecia':['Uruguay','Israel','Liberia'],'Laos':['Tailandia','Costa Rica','Camboya'],'Jamaica':['Escocia','Sudáfrica','Tanzania'],'República Checa':['Filipinas','Eslovaquia','Polonia']};
+  const fixed=base.concat(ex).filter(x=>!tooEasy(x)).map(x=>{if(x.cat!==F||x.q!==Q||x.a.length<4)return x;const l=LOOK[x.a[0]];return l?{...x,a:[x.a[0]].concat(l).slice(0,x.a.length)}:x});
+  return fixed;
+})();
+
+window.MDIMG=IMGQ;
+const qkey=x=>x.q+'|'+x.a[0];
+let USED=new Set();
+function markUsed(x){const k=qkey(x);USED.add(k);bankInfo();if(sb&&ME)sb.from('used_questions').upsert({user_id:ME.id,qkey:k},{onConflict:'user_id,qkey',ignoreDuplicates:true}).then(()=>{},()=>{})}
+function fmt(b){const v=b*S.cfg.val;return new Intl.NumberFormat('es-MX',{style:'currency',currency:S.cfg.cur,maximumFractionDigits:0}).format(v)}
+let EXTRA=[],EXTRA_STATE='cargando';
+function ensayo(){const seen=new Set(),out=[];for(const x of parse(SAMPLE).concat(EXTRA)){const k=qkey(x);if(seen.has(k))continue;seen.add(k);out.push(x)}return out}
+let ENS=parse(SAMPLE);
+function mine(){return parse($('bankTxt').value)}
+function fullBank(useEns,useImg){return (useEns?ENS:[]).concat(mine(),useImg?IMGQ:[])}
+function bankInfo(){const all=fullBank($('cEns').checked,$('cImg').checked);$('ensN').textContent=(ENS.length+IMGQ.length).toLocaleString('es-MX')+(EXTRA_STATE==='cargando'?'…':'');
+  const m=mine().length;$('bankInfo').textContent=`${all.length.toLocaleString('es-MX')} preguntas en juego${m?` (${m} tuyas)`:''} · ${all.filter(x=>!USED.has(qkey(x))).length.toLocaleString('es-MX')} sin jugar`}
+
+$('bankTxt').value=store.get('md-mine')||'';bankInfo();
+$('bankTxt').addEventListener('input',()=>{store.set('md-mine',$('bankTxt').value);bankInfo()});
+$('cEns').onchange=bankInfo;$('cImg').addEventListener('change',bankInfo);
+fetch('bank.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(rows=>{EXTRA=rows.filter(r=>Array.isArray(r)&&r.length>=6&&r.length<=8).map(r=>({lv:Math.min(3,Math.max(1,+r[0]||2)),cap:!!r[1],cat:String(r[2]),q:String(r[3]),a:r.slice(4).map(String)}));EXTRA_STATE='ok';ENS=ensayo();bankInfo()}).catch(()=>{EXTRA_STATE='sin';bankInfo()});
+$('bUsed').onclick=()=>{USED=new Set();bankInfo();if(sb&&ME)sb.from('used_questions').delete().eq('user_id',ME.id).then(()=>{},()=>{});toast('Listo: todas las preguntas cuentan como nuevas')};
+$('bClear').onclick=()=>{$('bankTxt').value='';store.set('md-mine','');bankInfo();$('bankTxt').focus()};
+const PRE={std:n=>Array(n).fill(60),esc:n=>n==7?[60,60,60,75,75,90,90]:[60,60,60,75,75,90,90,90]};
+const DIF={prog:n=>n==7?[[1,0],[1,0],[2,0],[2,0],[2,1],[3,1],[3,1]]:[[1,0],[1,0],[1,0],[2,0],[2,0],[2,1],[3,1],[3,1]],easy:n=>Array(n).fill([1,0]),hard:n=>Array(n).fill([3,1])};
+function curCfg(){return [...document.querySelectorAll('#clocks .qc')].map(c=>({t:+c.querySelector('input[type=number]').value,lv:+c.querySelector('select').value,cap:c.querySelector('input[type=checkbox]').checked}))}
+function drawClocks(){const n=+$('cNq').value,old=curCfg();
+  const ts=PRE[$('cPreset').value]?.(n),ds=DIF[$('cDiff').value]?.(n);
+  $('clocks').innerHTML=Array.from({length:n},(_,i)=>{const t=ts?ts[i]:(old[i]?.t??60),lv=ds?ds[i][0]:(old[i]?.lv??2),cap=ds?!!ds[i][1]:!!old[i]?.cap;
+    return `<div class="qc"><b>P${i+1}</b><label>Segundos<input type="number" min="0" step="5" value="${+t}"></label><label>Dificultad<select>${[1,2,3].map(v=>`<option value="${v}" ${v===lv?'selected':''}>${LV[v]}</option>`).join('')}</select></label><label class="chk"><input type="checkbox" ${cap?'checked':''}>Capciosa</label></div>`}).join('')}
+$('cPreset').onchange=drawClocks;$('cBundles').onchange=()=>$('cBOtherL').classList.toggle('hide',$('cBundles').value!=='otro');$('cDiff').onchange=drawClocks;$('cNq').onchange=drawClocks;
+$('clocks').addEventListener('change',e=>{if(e.target.type==='number')$('cPreset').value='custom';else $('cDiff').value='custom'});
+$('clocks').addEventListener('input',e=>{if(e.target.type==='number')$('cPreset').value='custom'});
+drawClocks();
+
+function show(v){for(const id of ['vSetup','vGame','vEnd'])$(id).classList.toggle('hide',id!==v);$('board').classList.toggle('hide',v==='vGame');$('vAdmin').classList.add('hide')}
+function setBtns(){const p=S.phase;hostPanel();$('bReveal').classList.toggle('hide',p!=='reading');$('bStop').classList.toggle('hide',p!=='clock');$('bOpen').classList.toggle('hide',p!=='locked');$('bNext').classList.toggle('hide',p!=='done')}
+function pips(){const L=layout(S.cfg.nq);$('pips').innerHTML=L.map((n,i)=>{const lg=S.log[i];const c=i===S.r&&S.phase!=='over'?'on':lg?(lg.kept>0?'ok':'ko'):'';return `<div class="pip ${c}" title="${n} respuestas">${i+1}</div>`}).join('');$('money').textContent=fmt(S.money)}
+function clkLbl(t){$('clkLbl').textContent=t||'\u00a0'}
+function clockShow(s,cls){const c=$('clock');c.textContent=s;c.className='clock '+(cls||'')}
+
+function start(){
+  const p1=$('cP1').value.trim(),p2=$('cP2').value.trim();if(!p1&&!p2){toast('Escribe al menos el nombre de un jugador');$('cP1').focus();return}
+  const cfg={players:[p1,p2].filter(Boolean),diffName:$('cDiff').selectedOptions[0].textContent.split(':')[0],bundles:$('cBundles').value==='otro'?Math.min(200,Math.max(1,Math.round(+$('cBOther').value||40))):+$('cBundles').value,val:Math.max(1,+$('cVal').value||25000),cur:$('cCur').value,nq:+$('cNq').value,clocks:curCfg().map(c=>Math.max(0,Math.round(c.t||0))),want:curCfg().map(c=>({lv:c.lv,cap:c.cap})),cat:+$('cCat').value||15,agree:Math.max(0,+$('cAgree').value||0),host:$('cHost').checked,img:$('cImg').checked};
+  const bank=shuf(fullBank($('cEns').checked,cfg.img)),L=layout(cfg.nq),need={2:0,3:0,4:0};L.forEach(n=>need[n]+=2);
+  const pool={2:bank.filter(x=>x.a.length===2),3:bank.filter(x=>x.a.length===3),4:bank.filter(x=>x.a.length===4)};
+  for(const n of [4,3,2])if(pool[n].length<need[n]){toast(`Faltan preguntas de ${n} respuestas: necesitas ${need[n]}, hay ${pool[n].length}`);return}
+  const miss=[];
+  const order=L.map((n,i)=>i).sort((a,b)=>(cfg.want[b].lv+cfg.want[b].cap)-(cfg.want[a].lv+cfg.want[a].cap));
+  const rounds=[];
+  GAMECATS=new Map();const visSlots=new Map();if(cfg.img){const cand=L.map((n,i)=>i).filter(i=>i>0&&pool[L[i]].filter(x=>group(x.cat)==='vis').length>=2);const sh=shuf(cand).sort((x,y)=>L[y]-L[x]);if(sh[0]!=null)visSlots.set(sh[0],'both');if(sh[1]!=null&&Math.random()<.5)visSlots.set(sh[1],true)}
+  for(const i of order){const r=pickPair(pool[L[i]],cfg.want[i],visSlots.get(i)||false);if(r.miss)miss.push(i+1);rounds[i]=r.pk}
+  S.cfg=cfg;S.rounds=rounds;S.pool=pool;S.miss=[...new Set(miss)].sort((a,b)=>a-b);
+  S.r=0;S.money=cfg.bundles;S.log=[];logStart();$('who').textContent='Juega'+(cfg.players.length>1?'n ':' ')+cfg.players.join(' y ');show('vGame');catPhase();if(S.miss.length)toast(`El banco no alcanzó la dificultad pedida en: P${S.miss.join(', P')}. Se usaron las más cercanas.`);
+}
+function score(x,w){return Math.abs(x.lv-w.lv)*2+(x.cap===w.cap?0:1)}
+const GROUPS={pop:['música','cine','televisión','farándula','reality shows','deportes','juegos y juguetes','marcas y tecnología'],mx:['comida y bebida','méxico cotidiano'],vis:['banderas','reto visual']};
+function group(cat){const c=String(cat).toLowerCase();for(const g in GROUPS)if(GROUPS[g].includes(c))return g;if(/\(imagen\)/.test(c))return 'vis';return 'acad'}
+function apart(a,b){if(a.cat.toLowerCase()===b.cat.toLowerCase())return 5;const ga=group(a.cat),gb=group(b.cat);if(ga===gb)return 2.5;if((ga==='acad'&&gb==='mx')||(ga==='mx'&&gb==='acad'))return .5;return 0}
+// Una opción de cultura pop/México (algo más arriesgada) contra una académica o visual (algo más accesible).
+let GAMECATS=new Map();
+function isPop(x){const g=group(x.cat);return g==='pop'||g==='mx'}
+function pickPair(list,w,forceVis){const L=w.lv;
+  const tPop={lv:Math.min(3,L+.35),cap:L<3?true:w.cap},tAc={lv:Math.max(1,L-.35),cap:L>=3?w.cap:false};
+  const sc=(x,t)=>Math.abs(x.lv-t.lv)*2+(x.cap===t.cap?0:1)+(USED.has(qkey(x))?4:0)+(GAMECATS.get(x.cat)||0)*1.3+Math.random()*.7;
+  const best=(f,t)=>{let bi=-1,bs=1e9;list.forEach((x,j)=>{if(!f(x))return;const s=sc(x,t);if(s<bs){bs=s;bi=j}});return bi};
+  let i=best(isPop,tPop);if(i<0)i=best(()=>true,tPop);const a=list.splice(i,1)[0];
+  if(forceVis==='both'){list.push(a);const isV=x=>group(x.cat)==='vis';let i1=best(isV,{lv:L,cap:w.cap});if(i1<0)i1=best(()=>true,tPop);const v1=list.splice(i1,1)[0];let i2=best(x=>isV(x)&&x.cat!==v1.cat,{lv:L,cap:w.cap});if(i2<0)i2=best(isV,{lv:L,cap:w.cap});if(i2<0)i2=best(x=>x.cat!==v1.cat,tAc);const v2=list.splice(i2,1)[0];for(const x of [v1,v2])GAMECATS.set(x.cat,(GAMECATS.get(x.cat)||0)+1);return {pk:Math.random()<.5?[v1,v2]:[v2,v1],miss:false}}
+  const nonPop=forceVis?(x=>group(x.cat)==='vis'):(x=>!isPop(x)&&group(x.cat)!=='vis');
+  let j=best(x=>nonPop(x)&&x.cat!==a.cat,tAc);if(j<0)j=best(x=>!isPop(x)&&x.cat!==a.cat,tAc);if(j<0)j=best(x=>x.cat!==a.cat,tAc);if(j<0)j=best(()=>true,tAc);
+  const b=list.splice(j,1)[0];for(const x of [a,b])GAMECATS.set(x.cat,(GAMECATS.get(x.cat)||0)+1);const pk=Math.random()<.5?[a,b]:[b,a];
+  return {pk,miss:pk.some(x=>Math.abs(x.lv-L)>1)}}
+function hostTarget(){return S.phase==='done'?S.r+1:S.phase==='cat'?S.r:-1}
+function hostPanel(){const t=hostTarget(),on=S.cfg&&S.cfg.host&&t>=0&&t<S.rounds.length;$('hostNext').classList.toggle('hide',!on);if(!on)return;
+  const w=S.cfg.want[t];$('hnLbl').textContent=S.phase==='done'?`Siguiente pregunta (P${t+1}, ${S.rounds[t][0].a.length} respuestas)`:`Esta pregunta (P${t+1}), antes de que elijan categoría`;
+  $('hnLv').value=w.lv;$('hnCap').checked=w.cap;$('hnNote').textContent='Al cambiarla se sortea otra pregunta del banco con ese nivel.';}
+function repick(){const t=hostTarget();if(t<0)return;const n=S.rounds[t][0].a.length,w={lv:+$('hnLv').value,cap:$('hnCap').checked};
+  S.pool[n].push(...S.rounds[t]);const r=pickPair(S.pool[n],w);S.rounds[t]=r.pk;S.cfg.want[t]=w;
+  const txt=`P${t+1} cambiada a ${LV[w.lv].toLowerCase()}${w.cap?' y capciosa':''}.`+(r.miss?' No quedaban preguntas exactas de ese nivel; se usaron las más cercanas.':'');
+  $('hnNote').textContent=txt;
+  if(S.phase==='cat'){const [a,b]=S.rounds[S.r];$('cats').innerHTML=[a,b].map((x,i)=>`<button data-i="${i}">${esc(x.cat)}</button>`).join('')}}
+function catPhase(){
+  clearInterval(S.timer);S.phase='cat';setBtns();$('msg').textContent='';
+  $('catPick').classList.remove('hide');$('play').classList.add('hide');
+  const [a,b]=S.rounds[S.r];$('catLbl').textContent=`Pregunta ${S.r+1} · ${a.a.length} respuestas · elijan categoría`;
+  $('cats').innerHTML=[a,b].map((x,i)=>`<button data-i="${i}">${esc(x.cat)}</button>`).join('');
+  pips();S.end=Date.now()+S.cfg.cat*1000;clkLbl('Elegir categoría');
+  S.timer=setInterval(()=>{const s=Math.ceil((S.end-Date.now())/1000);clockShow(s+'"','pre');if(s<=0){clearInterval(S.timer);const i=Math.random()<.5?0:1;$('msg').textContent=`No eligieron a tiempo: el volado decide «${S.rounds[S.r][i].cat}».`;beep(660,.3);setTimeout(()=>ask(i),1400)}},200);
+}
+$('cats').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&S.phase==='cat'){clearInterval(S.timer);ask(+b.dataset.i)}});
+
+function ask(i){
+  S.q=S.rounds[S.r][i];markUsed(S.q);S.ans=shuf(S.q.a.map((t,k)=>({t,ok:k===0})));S.place=S.ans.map(()=>0);S.opened=[];S.used=0;
+  $('catPick').classList.add('hide');$('play').classList.remove('hide');
+  $('qCat').innerHTML=`Pregunta ${S.r+1} · ${esc(S.q.cat)}`+(S.cfg.host?`<span class="tag">${LV[S.q.lv]}</span>${S.q.cap?'<span class="tag cap">Capciosa</span>':''}`:'');$('qTxt').textContent='Estas son las respuestas…';$('qImg').innerHTML='';$('qImg').classList.add('hide');
+  clearInterval(S.timer);S.phase='reading';setBtns();render();clkLbl('En espera');clockShow('--','pre');
+  $('msg').textContent='Respuestas en pantalla. Cuando el conductor lo pida, «Mostrar pregunta»: '+(S.cfg.agree?'en ese momento corren '+S.cfg.agree+' segundos para ponerse de acuerdo.':'en ese momento arranca el reloj de distribución.');
+}
+function reveal(){if(S.phase!=='reading')return;clearInterval(S.timer);$('qTxt').textContent=S.q.q;$('qImg').innerHTML=S.q.img||'';$('qImg').classList.toggle('hide',!S.q.img);beep(740,.25);think()}
+function think(){
+  S.phase='think';setBtns();const lim=S.cfg.clocks[S.r];
+  if(!S.cfg.agree){render();runClock();return}
+  $('msg').textContent=`Tienen ${S.cfg.agree} segundos para ponerse de acuerdo. En cuanto pongan el primer fajo arranca el tiempo de distribución (${lim?lim+' segundos':'sin límite'}); si se acaba el tiempo de acuerdo, arranca solo.`;
+  S.end=Date.now()+S.cfg.agree*1000;clearInterval(S.timer);
+  render();clkLbl('Ponerse de acuerdo');let last=null;
+  S.timer=setInterval(()=>{const s=Math.max(0,Math.ceil((S.end-Date.now())/1000));clockShow(s+'"',s<=5?'hot':'pre');if(s!==last&&s<=5&&s>0)beep(700,.06);last=s;if(s<=0)runClock()},150);
+}
+function runClock(){
+  if(S.phase!=='think')return;clearInterval(S.timer);S.phase='clock';setBtns();render();clkLbl('Distribución');
+  const lim=S.cfg.clocks[S.r];
+  $('msg').textContent=(lim?`Corre el reloj: ${lim} segundos. `:'Sin límite de tiempo: detengan el reloj cuando estén listos. ')+'Coloquen todo el dinero y dejen siempre una trampilla vacía.';
+  S.clockStart=Date.now();S.end=S.clockStart+lim*1000;let last=null;beep(880,.2);
+  if(!lim){S.timer=setInterval(()=>{const s=Math.floor((Date.now()-S.clockStart)/1000);clockShow(Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),'')},200);return}
+  S.timer=setInterval(()=>{const ms=S.end-Date.now(),s=Math.max(0,Math.ceil(ms/1000));clockShow(s+'"',s<=10?'hot':'');if(s!==last&&s<=10&&s>0){beep(1000,.08,'square')}last=s;if(ms<=0)lock(true)},100);
+}
+function placed(){return S.place.reduce((a,b)=>a+b,0)}
+function add(i,k){
+  if(!['think','clock','reading'].includes(S.phase))return;
+  if(S.phase==='reading'){toast('Primero se muestra la pregunta');return}
+  const free=S.money-placed();
+  if(k>0){k=Math.min(k,free);if(!k)return;
+    const empty=S.place.filter(x=>x===0).length;
+    if(S.place[i]===0&&empty===1){toast('Siempre debe quedar una trampilla vacía');return}}
+  else{k=Math.max(k,-S.place[i]);if(!k)return}
+  S.place[i]+=k;if(S.phase==='think')runClock();render();
+}
+function lock(timeout){
+  clearInterval(S.timer);const lim=S.cfg.clocks[S.r],el=Math.round((Date.now()-S.clockStart)/1000);S.used=lim?Math.min(lim,el):el;
+  const lost=S.money-placed();let note='';
+  if(lost>0){S.money-=lost;note=`Quedaron ${fmt(lost)} sin colocar: se pierden. `}
+  S.phase='locked';setBtns();beep(220,.6,'sawtooth');clkLbl('');clockShow('BLOQUEO','hot');
+  const parts=S.ans.map((a,i)=>`«${a.t}»: ${fmt(S.place[i])}`).join(' · ');
+  const best=Math.max(...S.place);
+  $('msg').innerHTML=esc((timeout?'Se acabó el tiempo. ':'Reloj detenido. ')+note)+`<br><b>Reparto:</b> ${esc(parts)}<br><b>Mejor caso:</b> ${esc(fmt(best))} · <b>Peor caso:</b> lo pierden todo si la correcta es una trampilla vacía.`;
+  render();pips();
+}
+function openDoor(){
+  const wrong=S.ans.map((a,i)=>i).filter(i=>!S.ans[i].ok&&!S.opened.includes(i));
+  if(!wrong.length)return;
+  const i=wrong[Math.floor(Math.random()*wrong.length)];S.opened.push(i);
+  const lost=S.place[i];if(lost)beep(140,.9,'triangle');else beep(520,.15);
+  $('msg').textContent=`«${S.ans[i].t}» es incorrecta. ${lost?`Caen ${fmt(lost)}.`:'No había dinero ahí.'}`;
+  render();
+  if(wrong.length===1)setTimeout(finishQ,1100);
+}
+function finishQ(){
+  const ci=S.ans.findIndex(a=>a.ok),kept=S.place[ci];S.money=kept;
+  S.log[S.r]={lv:LV[S.q.lv]+(S.q.cap?' · capciosa':''),cat:S.q.cat,q:S.q.q,dist:S.ans.map((a,i)=>`${a.t}${a.ok?' ✓':''}: ${S.place[i]}`).join(' · '),used:S.used,kept};
+  S.phase=kept>0&&S.r<S.rounds.length-1?'done':'over';render();pips();
+  if(kept===0){$('msg').textContent=`La correcta era «${S.ans[ci].t}». Se cayó todo el dinero.`;beep(110,1.2,'sawtooth');setTimeout(()=>end(),2000);return}
+  if(S.phase==='over'){$('msg').textContent=`¡Correcto! Ganan ${fmt(kept)}.`;beep(1320,.5);setTimeout(()=>end(),2000);return}
+  $('msg').textContent=`La correcta es «${S.ans[ci].t}». Conservan ${fmt(kept)} para la pregunta ${S.r+2}.`;beep(1320,.4);setBtns();
+}
+function end(quit){
+  clearInterval(S.timer);S.phase='over';setBtns();pips();show('vEnd');
+  const won=S.log.length===S.rounds.length&&S.money>0,names=S.cfg.players.join(' y '),pl=S.cfg.players.length>1;
+  $('endTitle').textContent=won?`${names} ${pl?'ganan':'gana'} ${fmt(S.money)}`:quit?'Juego terminado antes de tiempo':`${names}: se acabó el juego`;
+  logEnd({won:won?S.money*S.cfg.val:0,passed:S.log.filter(l=>l.kept>0).length,finished:!quit});
+  $('endSub').textContent=`${S.log.filter(l=>l.kept>0).length} de ${S.rounds.length} preguntas superadas · inicio: ${fmt(S.cfg.bundles)} · fajo de ${fmt(1)}`;
+  $('log').innerHTML=S.log.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.lv)}</td><td>${esc(l.cat)}</td><td>${esc(l.q)}</td><td>${esc(l.dist)}</td><td class="n">${l.used}"</td><td class="n">${esc(fmt(l.kept))}</td></tr>`).join('');
+}
+const bricks=n=>Array.from({length:n},()=>'<i class="b"></i>').join('');
+function render(){
+  const cols=S.ans.length;$('doors').style.gridTemplateColumns=`repeat(auto-fit,minmax(${cols>3?170:200}px,1fr))`;
+  const lockd=!['think','clock'].includes(S.phase);const ci=S.ans.findIndex(a=>a.ok);
+  const showOk=S.phase==='done'||S.phase==='over'||S.opened.length===cols-1;
+  $('doors').innerHTML=S.ans.map((a,i)=>{
+    const cls=[S.opened.includes(i)?'wrong':'',showOk&&a.ok?'correct':'',showOk&&!a.ok&&!S.opened.includes(i)?'dead':'',S.cfg.host&&a.ok&&!showOk?'host':''].join(' ');
+    return `<div class="door ${cls}"><div class="ans">${esc(a.t)}</div><div class="pit">${bricks(S.place[i])}</div><div class="amt">${esc(fmt(S.place[i]))}</div>
+    <div class="btns"><button data-d="${i}" data-k="-1" ${lockd?'disabled':''} aria-label="Quitar un fajo">−1</button><button data-d="${i}" data-k="1" ${lockd?'disabled':''} aria-label="Poner un fajo">+1</button><button data-d="${i}" data-k="${S.cfg.bundles>50?10:5}" ${lockd?'disabled':''}>+${S.cfg.bundles>50?10:5}</button><button data-d="${i}" data-k="999" ${lockd?'disabled':''}>Todo</button></div></div>`}).join('');
+  const sz=S.cfg.bundles>100?'lots':S.cfg.bundles>50?'many':'';for(const id of ['doors','bankPit']){$(id).classList.toggle('many',sz==='many');$(id).classList.toggle('lots',sz==='lots')}
+  const free=S.money-placed();$('bankAmt').textContent=fmt(free);$('bankPit').innerHTML=bricks(free);
+  $('money').textContent=fmt(S.money);
+}
+$('doors').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(b)add(+b.dataset.d,+b.dataset.k)});
+$('bStart').onclick=start;
+$('bReveal').onclick=reveal;
+function resetSetup(){$('cP1').value='';$('cP2').value='';$('cBundles').value='50';$('cBOther').value='40';$('cBOtherL').classList.add('hide');
+  $('cVal').value='2000';$('cCur').value='USD';$('cNq').value='7';$('cPreset').value='std';$('cDiff').value='prog';$('cCat').value='15';$('cAgree').value='0';
+  $('cImg').checked=true;$('cHost').checked=false;$('cEns').checked=true;drawClocks();bankInfo();$('who').textContent='En juego';$('money').textContent='—';$('pips').innerHTML=''}
+resetSetup();
+// ---- Supabase: sesión, aprobación, marcador, bitácora ----
+const SB_URL='https://ugwajiatgynctxpgpdpd.supabase.co',SB_KEY='sb_publishable_G5jzCo8AVtgyisBn3PTR9g_BuNs4Cii';
+const sb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(SB_URL,SB_KEY):null;
+let ME=null,PROFILE=null,SCORES=[],ADMIN_TAB='req',PROFILES=[];
+const money=(v,c)=>new Intl.NumberFormat('es-MX',{style:'currency',currency:c==='USD'?'USD':'MXN',maximumFractionDigits:0}).format(+v||0);
+const fdate=t=>t?new Date(t).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+function gate(mode){
+  for(const id of ['vAuth','vPending','vAdmin','vSetup','vGame','vEnd','board'])$(id).classList.add('hide');
+  $('whoBar').classList.toggle('hide',mode==='auth'||mode==='error');
+  if(mode==='auth'){$('vAuth').classList.remove('hide');if(typeof authMode==='function')authMode('login');$('aPass').value=''}
+  else if(mode==='pending'||mode==='rejected'){$('vPending').classList.remove('hide');$('pendText').textContent=mode==='rejected'?'Tu solicitud no fue aprobada. Si crees que es un error, contacta a quien te invitó.':'Tu cuenta está registrada. En cuanto la aprueben podrás jugar. Puedes cerrar esta página y volver más tarde.'}
+  else if(mode==='admin'){$('vAdmin').classList.remove('hide');drawAdmin()}
+  else if(mode==='app'){show('vSetup')}
+  else if(mode==='error'){$('vAuth').classList.remove('hide');$('authMsg').textContent='No se pudo conectar con el servidor. Revisa tu conexión y recarga la página.'}
+}
+async function boot(){
+  if(!sb){gate('error');return}
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){ME=null;PROFILE=null;gate('auth');return}
+  ME=session.user;await loadProfile();
+}
+async function loadProfile(tries=0){
+  const {data}=await sb.from('profiles').select('*').eq('id',ME.id).maybeSingle();
+  if(!data){if(tries<5)return setTimeout(()=>loadProfile(tries+1),1200);gate('pending');return}
+  PROFILE=data;$('meName').textContent=data.display_name||data.email||'';$('bAdmin').classList.toggle('hide',!data.is_admin);
+  sb.rpc('touch_me',{p_name:null}).then(()=>{},()=>{});
+  if(data.status==='aprobado'){gate('app');loadBoard();loadUsed();if(data.is_admin)countReq()}
+  else gate(data.status==='rechazado'?'rejected':'pending');
+}
+let AUTH_MODE='login';
+function authMode(m){AUTH_MODE=m;$('tLogin').classList.toggle('on',m==='login');$('tSignup').classList.toggle('on',m==='signup');$('lName').classList.toggle('hide',m!=='signup');
+  $('aSubmit').textContent=m==='signup'?'Crear cuenta y solicitar acceso':'Entrar';$('authTitle').textContent=m==='signup'?'Crear cuenta':'Entrar';$('aPass').autocomplete=m==='signup'?'new-password':'current-password';$('authMsg').textContent=''}
+$('tLogin').onclick=()=>authMode('login');$('tSignup').onclick=()=>authMode('signup');
+$('authForm').addEventListener('submit',async e=>{e.preventDefault();if(!sb)return;const email=$('aEmail').value.trim(),password=$('aPass').value,name=$('aName').value.trim();
+  $('aSubmit').disabled=true;$('authMsg').textContent='Un momento…';
+  try{
+    if(AUTH_MODE==='signup'){
+      if(!name){$('authMsg').textContent='Escribe tu nombre para que sepan quién eres.';return}
+      const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:location.origin+location.pathname}});
+      if(error)throw error;
+      if(!data.session){$('authMsg').textContent='Cuenta creada. Revisa tu correo para confirmarla y después entra con tu contraseña.';return}
+    }else{
+      const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;
+    }
+    await boot();
+  }catch(err){const m=String(err&&err.message||err);
+    $('authMsg').textContent=/Invalid login/i.test(m)?'Correo o contraseña incorrectos.':/already registered|already exists/i.test(m)?'Ese correo ya tiene cuenta: entra con tu contraseña.':/Password should/i.test(m)?'La contraseña debe tener al menos 6 caracteres.':/rate limit/i.test(m)?'Demasiados intentos. Espera unos minutos.':'No se pudo: '+m}
+  finally{$('aSubmit').disabled=false}});
+$('aForgot').onclick=async()=>{const email=$('aEmail').value.trim();if(!email){$('authMsg').textContent='Escribe tu correo arriba y vuelve a tocar «Olvidé mi contraseña».';return}
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  $('authMsg').textContent=error?'No se pudo enviar el correo: '+error.message:'Te enviamos un correo para cambiar tu contraseña.'};
+$('bLogout').onclick=async()=>{clearInterval(S.timer);S.phase='';await sb.auth.signOut();USED=new Set();resetSetup();clkLbl('');clockShow('--','pre');boot()};
+$('bRecheck').onclick=()=>boot();
+$('bAdmin').onclick=()=>gate('admin');$('bAdminBack').onclick=()=>gate('app');
+if(sb)sb.auth.onAuthStateChange(async(ev,session)=>{
+  if(ev==='PASSWORD_RECOVERY'){gate('auth');authMode('login');$('authMsg').innerHTML='';const f=document.createElement('div');f.innerHTML='<label>Nueva contraseña<input id="newPass" type="password" minlength="6"></label><button class="go" id="savePass" style="margin-top:8px">Guardar contraseña</button>';$('authMsg').appendChild(f);
+    $('savePass').onclick=async()=>{const {error}=await sb.auth.updateUser({password:$('newPass').value});$('authMsg').textContent=error?'No se pudo: '+error.message:'Contraseña actualizada.';if(!error)boot()}}
+});
+// marcador
+async function loadBoard(){const {data,error}=await sb.from('games').select('id,players,won,cur,passed,total,diff,started_at,ended_at').eq('finished',true).order('won',{ascending:false}).limit(500);
+  if(error){$('boardNote').textContent='No se pudo cargar el marcador.';return}
+  SCORES=(data||[]).map(d=>({...d,ts:Date.parse(d.ended_at||d.started_at),_id:d.id}));$('boardNote').textContent='Marcador de todas las personas registradas.';drawBoard()}
+function drawBoard(){const rows=SCORES.slice().sort((a,b)=>(b.won-a.won)||(b.passed-a.passed)||(b.ts-a.ts));const adm=PROFILE&&PROFILE.is_admin;
+  $('boardRows').innerHTML=rows.length?rows.map((d,i)=>`<tr><td>${i+1}</td><td>${esc(d.players)}</td><td class="n">${esc(money(d.won,d.cur))}</td><td class="n">${+d.passed||0} de ${+d.total||0}</td><td>${esc(d.diff||'')}</td><td>${esc(fdate(d.ts))}</td><td>${adm?`<button class="del" data-id="${+d._id}">Borrar</button>`:''}</td></tr>`).join(''):'<tr><td colspan="7" class="small">Aún no hay juegos terminados.</td></tr>'}
+$('boardRows').addEventListener('click',async e=>{const b=e.target.closest('.del');if(!b)return;
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='¿Seguro?';setTimeout(()=>{b.classList.remove('sure');b.textContent='Borrar'},3000);return}
+  const {error}=await sb.from('games').delete().eq('id',+b.dataset.id);if(error)toast('No se pudo borrar');loadBoard()});
+// bitácora de cada partida
+function logStart(){S.gameId=null;S.logP=sb.from('games').insert({user_id:ME.id,players:S.cfg.players.join(' y '),cur:S.cfg.cur,total:S.rounds.length,start_amount:S.cfg.bundles*S.cfg.val,diff:S.cfg.diffName}).select('id').single().then(({data})=>{S.gameId=data&&data.id},()=>{})}
+function logEnd(r){const p=S.logP||Promise.resolve();p.then(async()=>{if(!S.gameId)return;await sb.from('games').update({ended_at:new Date().toISOString(),won:r.won,passed:r.passed,finished:r.finished}).eq('id',S.gameId);loadBoard()})}
+// preguntas ya jugadas (por persona)
+async function loadUsed(){const {data}=await sb.from('used_questions').select('qkey').eq('user_id',ME.id).limit(10000);(data||[]).forEach(r=>USED.add(String(r.qkey)));bankInfo()}
+// administración
+async function countReq(){const {count}=await sb.from('profiles').select('id',{count:'exact',head:true}).eq('status','pendiente');$('reqN').textContent=count?`(${count})`:'';$('bAdmin').textContent=count?`Administrar (${count})`:'Administrar'}
+function admTab(t){ADMIN_TAB=t;for(const [id,k] of [['tabReq','req'],['tabUsers','users'],['tabLog','log']])$(id).classList.toggle('on',k===t);drawAdmin()}
+$('tabReq').onclick=()=>admTab('req');$('tabUsers').onclick=()=>admTab('users');$('tabLog').onclick=()=>admTab('log');
+async function drawAdmin(){const box=$('admBody');box.innerHTML='<p class="small">Cargando…</p>';
+  const {data:ps}=await sb.from('profiles').select('*').order('created_at',{ascending:false});PROFILES=ps||[];countReq();
+  const byId=Object.fromEntries(PROFILES.map(p=>[p.id,p]));
+  if(ADMIN_TAB==='req'||ADMIN_TAB==='users'){const list=ADMIN_TAB==='req'?PROFILES.filter(p=>p.status==='pendiente'):PROFILES;
+    if(!list.length){box.innerHTML=`<p class="small">${ADMIN_TAB==='req'?'No hay solicitudes pendientes.':'Aún no hay usuarios.'}</p>`;return}
+    box.innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Nombre</th><th>Correo</th><th>Estado</th><th>Registro</th><th>Última vez</th><th></th></tr></thead><tbody>${list.map(p=>`<tr><td>${esc(p.display_name||'')}</td><td>${esc(p.email||'')}</td><td><span class="pill ${esc(p.status)}">${esc(p.status)}</span>${p.is_admin?' <span class="small">admin</span>':''}</td><td>${esc(fdate(p.created_at))}</td><td>${esc(fdate(p.last_seen_at))}</td><td>${p.is_admin?'':`${p.status!=='aprobado'?`<button class="go" data-ok="${esc(p.id)}">Aprobar</button> `:''}${p.status!=='rechazado'?`<button data-no="${esc(p.id)}">${p.status==='aprobado'?'Quitar acceso':'Rechazar'}</button>`:''}`}</td></tr>`).join('')}</tbody></table></div>`;return}
+  const {data:gs}=await sb.from('games').select('*').order('started_at',{ascending:false}).limit(500);
+  const rows=(gs||[]);const who=g=>g.legacy?'(marcador anterior)':(byId[g.user_id]?(byId[g.user_id].display_name||byId[g.user_id].email):'—');
+  const dur=g=>g.ended_at&&!g.legacy?Math.max(0,Math.round((Date.parse(g.ended_at)-Date.parse(g.started_at))/60000))+' min':'—';
+  const res=g=>!g.ended_at?'En curso o cerrada sin terminar':!g.finished?'La dejó a medias':g.won>0?'Ganó '+money(g.won,g.cur):'Perdió todo';
+  box.innerHTML=`<p class="small">${rows.length} partidas registradas (las más recientes primero).</p><div class="scroll"><table class="stack"><thead><tr><th>Inicio</th><th>Cuenta</th><th>Jugadores</th><th>Duración</th><th>Preguntas</th><th>Resultado</th></tr></thead><tbody>${rows.map(g=>`<tr><td>${esc(fdate(g.started_at))}</td><td>${esc(who(g))}</td><td>${esc(g.players)}</td><td class="n">${esc(dur(g))}</td><td class="n">${+g.passed} de ${+g.total}</td><td>${esc(res(g))}</td></tr>`).join('')}</tbody></table></div>`}
+$('admBody').addEventListener('click',async e=>{const ok=e.target.closest('[data-ok]'),no=e.target.closest('[data-no]');if(!ok&&!no)return;
+  const id=(ok||no).dataset.ok||(ok||no).dataset.no;const {error}=await sb.from('profiles').update({status:ok?'aprobado':'rechazado',decided_at:new Date().toISOString()}).eq('id',id);
+  if(error)toast('No se pudo guardar');drawAdmin()});
+boot();
+$('hnLv').onchange=repick;$('hnCap').onchange=repick;
+$('bStop').onclick=()=>{if(placed()<S.money){toast('Coloquen todo el dinero antes de parar el reloj');return}lock(false)};
+$('bOpen').onclick=openDoor;
+$('bNext').onclick=()=>{S.r++;catPhase()};
+$('bQuit').onclick=()=>{if(S.phase==='over')return;const b=$('bQuit');if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='¿Terminar? Toca otra vez';setTimeout(()=>{b.classList.remove('sure');b.textContent='Terminar juego'},3000);return}
+  b.classList.remove('sure');b.textContent='Terminar juego';clearInterval(S.timer);end(true)};
+$('bAgain').onclick=start;
+$('bSetup').onclick=()=>{resetSetup();show('vSetup');clkLbl('');clockShow('--','pre');window.scrollTo(0,0)};
+}
+</script>
+</body>
+</html>
